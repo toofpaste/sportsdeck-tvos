@@ -16,9 +16,7 @@ xcodebuild "${project[@]}" -configuration Release -sdk appletvos \
   -destination 'generic/platform=tvOS' -derivedDataPath "$work/device" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
   ONLY_ACTIVE_ARCH=NO CURRENT_PROJECT_VERSION="$build" build | tee "$work/build.log"
-if [[ -f scripts/ci/package-ipa.sh ]]; then
-  scripts/ci/package-ipa.sh "$work/device/Build/Products/Release-appletvos/SportsDeck.app" "$build"
-fi
+scripts/ci/package-ipa.sh "$work/device/Build/Products/Release-appletvos/SportsDeck.app" "$build"
 device=$(xcrun simctl list devices available -j | python3 -c '
 import json,sys
 devices=json.load(sys.stdin)["devices"]
@@ -26,3 +24,4 @@ print(next(d["udid"] for os in sorted(devices,reverse=True) if ".tvOS-" in os fo
 xcodebuild "${project[@]}" -configuration Debug -sdk appletvsimulator \
   -destination "platform=tvOS Simulator,id=$device" -derivedDataPath "$work/simulator" \
   -parallel-testing-enabled NO -resultBundlePath "$PWD/Remote.xcresult" test
+xcrun xcresulttool export attachments --path Remote.xcresult --output-path captures
