@@ -31,7 +31,7 @@ final class RecoveryTests:XCTestCase {
         run(.waiting,4);run(.progress,60);run(.waiting,4);run(.progress,60);run(.waiting,4)
         XCTAssertNil(r.deadline);XCTAssertEqual(r.stats(at:t).count,2)
         run(.progress);run(.waiting,2);XCTAssertEqual(r.stats(at:t).count,2)
-        run(.progress,55);XCTAssertEqual(r.stats(at:t).seconds,8)
+        run(.progress,51);XCTAssertEqual(r.stats(at:t).seconds,8)
     }
     func testSustained(){
         run(.waiting,11);XCTAssertNil(r.deadline);XCTAssertEqual(run(.waiting),.reload)

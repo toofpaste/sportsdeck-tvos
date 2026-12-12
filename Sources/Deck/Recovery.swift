@@ -26,6 +26,7 @@ struct Recovery {
     var policy=Patience()
     var target:Double?, ll=false, managed=false, locked=false
     private(set) var phase:Phase = .idle,reason="",deadline:Double?,tried=Set<String>()
+    private var currentID=""
     private var history:[Incident]=[], active=false,good=0.0,last=0.0,started=false
     private var initial=0.0,stableUntil=0.0,next=0.0,attempt=0, refreshed=false,reloaded=false,segment=false
     private var armed=true, waitingServer=false, hard=false
@@ -33,7 +34,7 @@ struct Recovery {
     mutating func begin(_ id:String,_ now:Double,switching:Bool=false){
         if !switching {deadline=nil; tried=[]; attempt=0; stableUntil=0}
         else {stableUntil=now+policy.stabilization}
-        generation+=1;phase = .preparing; tried.insert(id);last=now;initial=now
+        currentID=id;generation+=1;phase = .preparing; tried.insert(id);last=now;initial=now
         history=[];started=false;active=false;good=0;armed=true;refreshed=false;segment=false;reloaded=false;waitingServer=false;hard=false
     }
     mutating func sameSource(_ now:Double){
@@ -63,7 +64,7 @@ struct Recovery {
         }
         if phase == .exhausted {
             guard now>=next else{return .stay}
-            deadline=now+policy.budget;reloaded=true;tried=[];hard=false;return .reload
+            deadline=now+policy.budget;reloaded=true;tried=[currentID];hard=false;return .reload
         }
         if let deadline,now>=deadline {return exhaust(now)}
         history.removeAll{($0.spans.last?.upperBound ?? 0)<=now-policy.window}
@@ -72,7 +73,7 @@ struct Recovery {
             good+=dt;started=true
             if good>=policy.confirmed {
                 if phase == .switching { generation+=1 }
-                active=false;armed=true;deadline=nil;reloaded=false;refreshed=false;segment=false;waitingServer=false;attempt=0;hard=false;phase = .playing;tried=[]
+                active=false;armed=true;deadline=nil;reloaded=false;refreshed=false;segment=false;waitingServer=false;attempt=0;hard=false;phase = .playing;tried=[currentID]
             } else if deadline == nil {phase = .playing}
             return .stay
         }
