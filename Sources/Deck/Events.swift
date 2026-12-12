@@ -46,6 +46,14 @@ struct Event: Codable, Identifiable, Hashable {
   }
   func label(_ hidden: Bool) -> String {
     if !hidden || coverage == .demo { return title }
+    if coverage == .full
+      && title.range(
+        of:
+          #"(?i)\b(win[s]?|beats?|upsets?|defeats?|final|champions?|victory|loss|results?|highlights?|recap|eliminated|advances?)\b|\d\s*[-–:]\s*\d"#,
+        options: .regularExpression) == nil
+    {
+      return title
+    }
     return participants.count == 2
       && participants.allSatisfy({ $0.rangeOfCharacter(from: .decimalDigits) == nil })
       ? participants.joined(separator: " vs ") : "\(league) • \(coverage.rawValue.capitalized)"
@@ -60,11 +68,17 @@ struct Event: Codable, Identifiable, Hashable {
       division.norm == other.division.norm,
       sport.isEmpty || other.sport.isEmpty || sport.norm == other.sport.norm
     else { return .unverified }
-    if !external.isEmpty && !other.external.isEmpty && external != other.external {
+    if !external.isEmpty && !other.external.isEmpty
+      && external.split(separator: ":").first == other.external.split(separator: ":").first
+      && external != other.external
+    {
       return .unverified
     }
     if id == other.id && channel == other.channel { return .explicit }
     let both = !external.isEmpty && external == other.external
+    if both && external.hasPrefix("xmltv:") && title == other.title && start == other.start {
+      return .explicit
+    }
     guard league.norm == other.league.norm else { return .unverified }
     func names(_ e: Event) -> [String] {
       e.participants.map { aliases[$0.norm]?.norm ?? $0.norm }.sorted()

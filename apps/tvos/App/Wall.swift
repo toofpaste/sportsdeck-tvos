@@ -9,7 +9,10 @@ struct Wall: View {
       Color.black.ignoresSafeArea()
       VStack {
         HStack {
-          Button("Add game") { deck.showPlayer = false }
+          Button("Add game") {
+            deck.adding = true
+            deck.showPlayer = false
+          }.disabled(deck.tiles.count >= 4)
           Button("Save layout") { deck.profile.saved = deck.tiles.map { $0.event.id } }
           if deck.expanded != nil { Button("Return to grid") { deck.expanded = nil } }
           Button("Stop Playback") { deck.stopAll() }
@@ -89,6 +92,7 @@ struct TileMenu: View {
         Button("Replace game") {
           dismiss()
           deck.close(tile)
+          deck.adding = true
           deck.showPlayer = false
         }
         Button("Audio • " + (tile.language.isEmpty ? "Default" : tile.language)) {
@@ -100,6 +104,7 @@ struct TileMenu: View {
         Button("Close tile") {
           dismiss()
           deck.close(tile)
+          deck.adding = true
         }
       }
       Section("Sources") {

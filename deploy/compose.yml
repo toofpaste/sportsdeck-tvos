@@ -1,0 +1,16 @@
+services:
+  dispatcharr:
+    profiles: [dispatcharr]
+    image: ghcr.io/dispatcharr/dispatcharr:0.34.1@sha256:3716ebb0aba133fe8b3d311505dc49966b7fddff742d9ab710ccd19d04658195
+    volumes: ["dispatcharr:/data"]
+    ports: ["${LAN_ADDRESS:-127.0.0.1}:9191:9191"]
+    environment:
+      DISPATCHARR_ENV: aio
+  tunarr:
+    profiles: [tunarr]
+    image: chrisbenincasa/tunarr:2026.11.3@sha256:2652fda0d1058975e586916c32943562dd846cc13416fec727ac7aee181825d9
+    volumes: ["tunarr:/config/tunarr"]
+    ports: ["${LAN_ADDRESS:-127.0.0.1}:8800:8000"]
+volumes:
+  dispatcharr:
+  tunarr:

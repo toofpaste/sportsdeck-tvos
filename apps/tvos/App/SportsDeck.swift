@@ -67,76 +67,13 @@ struct Heading: View {
         ).font(.caption)
       }
       if !deck.tiles.isEmpty {
-        Button("Return to player") { deck.showPlayer = true }
+        Button("Return to player") {
+          deck.adding = false
+          deck.showPlayer = true
+        }
         Button("Stop Playback") { deck.stopAll() }
       }
     }.padding(.horizontal, 40)
-  }
-}
-struct Home: View {
-  @EnvironmentObject var deck: Deck
-  var live: [Event] {
-    var seen = Set<String>()
-    return deck.data.events.filter { e in
-      guard e.current(deck.now) else { return false }
-      return seen.insert(e.id).inserted
-        && !deck.options(e).contains { c, rank in
-          rank >= .verifiedMapping && c.id != e.channel && c.id < e.channel
-        }
-    }
-  }
-  var body: some View {
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 22) {
-        Heading(title: "Matchday")
-        if deck.data.channels.isEmpty {
-          Welcome()
-        } else {
-          if live.isEmpty {
-            Text(deck.data.events.isEmpty ? "Schedule unavailable" : "No events scheduled now")
-              .padding(.horizontal, 40)
-          } else {
-            EventRail(title: "Live Now", events: live)
-          }
-          EventRail(
-            title: "Your Teams",
-            events: deck.data.events.filter { $0.end > deck.now && deck.favorite($0) })
-          EventRail(
-            title: "Starting Soon",
-            events: deck.data.events.filter { $0.start > deck.now && $0.start < deck.now + 7200 })
-          ChannelRail(
-            title: "Continue Watching",
-            channels: deck.profile.recent.compactMap { id in
-              deck.data.channels.first { $0.id == id }
-            })
-          EventRail(
-            title: "Upcoming Today",
-            events: deck.data.events.filter {
-              $0.start >= deck.now + 7200
-                && Calendar.current.isDateInToday(Date(timeIntervalSince1970: $0.start))
-            })
-          ChannelRail(
-            title: "Reliable Sports Channels",
-            channels: deck.data.channels.filter { (deck.health[$0.id]?.played ?? 0) > 60 }.sorted {
-              (deck.health[$0.id]?.score(utc, preferred: false) ?? 0)
-                > (deck.health[$1.id]?.score(utc, preferred: false) ?? 0)
-            })
-          ChannelRail(title: "Channels", channels: Array(deck.data.channels.prefix(80)))
-          ChannelRail(
-            title: "Recently Recorded / Replays",
-            channels: deck.data.channels.filter { ["recording", "web", "addon"].contains($0.kind) })
-          ChannelRail(
-            title: "Recently Used Sources",
-            channels: deck.profile.recent.compactMap { id in
-              deck.data.channels.first { $0.id == id }
-            })
-        }
-      }.padding(.vertical, 32)
-    }.background(
-      LinearGradient(
-        colors: [Color(red: 0.045, green: 0.15, blue: 0.22), .ink, .black], startPoint: .topLeading,
-        endPoint: .bottomTrailing
-      ).ignoresSafeArea())
   }
 }
 struct Welcome: View {
@@ -151,15 +88,9 @@ struct Welcome: View {
         .secondary)
       HStack {
         Button("Add source or pair") { setup = true }
-        Button("Public sports catalog") {
-          Task {
-            await deck.updateSources(
-              deck.sources + [
-                Source(
-                  name: "Public Sports",
-                  url: "https://iptv-org.github.io/iptv/categories/sports.m3u", limit: 4)
-              ])
-          }
+        Button("Find public sports") {
+          deck.autoFind = true
+          Task { await deck.refresh() }
         }
         Button("Try demo") {
           deck.profile.demo = true
@@ -169,84 +100,6 @@ struct Welcome: View {
       Text("Public channel availability varies. A listing does not confirm event rights.").font(
         .caption)
     }.padding(70).sheet(isPresented: $setup) { Settings() }
-  }
-}
-struct EventRail: View {
-  let title: String, events: [Event]
-  var body: some View {
-    if !events.isEmpty {
-      VStack(alignment: .leading, spacing: 0) {
-        Text(title).font(.title3.bold()).padding(.horizontal, 40)
-        ScrollView(.horizontal, showsIndicators: false) {
-          LazyHStack(spacing: 28) {
-            ForEach(events.prefix(100)) { event in EventCard(event: event) }
-          }.padding(.horizontal, 40).padding(.vertical, 32)
-        }.focusSection()
-      }
-    }
-  }
-}
-struct EventCard: View {
-  @EnvironmentObject var deck: Deck
-  let event: Event
-  @State var detail = false
-  @FocusState var focused: Bool
-  var body: some View {
-    let live = event.current(deck.now)
-    let label = event.label(deck.profile.spoilers)
-    let count = deck.options(event).filter { $0.1 >= .verifiedMapping }.count
-    Button {
-      detail = true
-    } label: {
-      VStack(alignment: .leading, spacing: 18) {
-        HStack {
-          Text(event.league.uppercased()).foregroundStyle(Color.sea)
-          Spacer()
-          Text(event.coverage == .demo ? "DEMO" : live ? "ON NOW" : event.status.uppercased())
-            .foregroundStyle(Color.ember)
-        }.font(.caption.bold())
-        Text(label).font(.title3.bold()).lineLimit(2).minimumScaleFactor(0.75)
-        Spacer()
-        HStack {
-          Text(
-            Date(timeIntervalSince1970: event.start), format: .dateTime.weekday().hour().minute())
-          Spacer()
-          Label("\(count)", systemImage: "dot.radiowaves.left.and.right")
-        }.font(.caption).foregroundStyle(.white.opacity(0.78))
-      }.padding(30).frame(width: 512, height: 275, alignment: .topLeading)
-        .background(
-          LinearGradient(
-            colors: [Color(red: 0.08, green: 0.24, blue: 0.32), Color.ink], startPoint: .topLeading,
-            endPoint: .bottomTrailing)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 26))
-        .overlay(
-          RoundedRectangle(cornerRadius: 26).stroke(
-            focused ? .white : Color.white.opacity(0.14), lineWidth: focused ? 6 : 1))
-    }.buttonStyle(.plain).focused($focused).accessibilityLabel(
-      "\(event.league), \(label), \(event.coverage.rawValue), \(count) sources"
-    )
-    .onPlayPauseCommand { if live { deck.play(event) } }
-    .sheet(isPresented: $detail) { EventDetail(event: event) }
-  }
-}
-struct ChannelRail: View {
-  @EnvironmentObject var deck: Deck
-  let title: String, channels: [Channel]
-  var body: some View {
-    if !channels.isEmpty {
-      Text(title).font(.title3.bold()).padding(.horizontal, 40)
-      ScrollView(.horizontal, showsIndicators: false) {
-        LazyHStack(spacing: 26) {
-          ForEach(channels) { c in
-            Button(
-              deck.profile.spoilers && ["web", "recording", "addon"].contains(c.kind)
-                ? "\(c.group) \(c.id.prefix(4))" : c.name
-            ) { deck.watch(channel: c) }
-          }
-        }.padding(40)
-      }.focusSection()
-    }
   }
 }
 struct EventDetail: View {

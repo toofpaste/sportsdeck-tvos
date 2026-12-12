@@ -182,3 +182,32 @@ func demoCatalog() -> Catalog {
   }
   return out
 }
+
+actor PublicSports {
+  private var catalog = Catalog(), validUntil = 0.0
+  private var refreshTask: Task<Catalog, Error>?
+  func refresh() async throws -> Catalog {
+    if validUntil > utc { return catalog }
+    if let refreshTask { return try await refreshTask.value }
+    let task = Task { () throws -> Catalog in
+      let data = try await fetch(Discovery.playlist, limit: 2_000_000)
+      let channels = try Discovery.channels(
+        String(decoding: data, as: UTF8.self), region: Locale.current.region?.identifier ?? "US")
+      guard !channels.isEmpty else { throw SourceError.invalid }
+      return Catalog(channels: channels)
+    }
+    refreshTask = task
+    defer { refreshTask = nil }
+    let fresh = try await task.value
+    catalog = fresh
+    validUntil = utc + 3500
+    return fresh
+  }
+  func guide() async throws -> [Event] {
+    if !catalog.events.isEmpty { return catalog.events }
+    let data = try await fetch(Discovery.guide, limit: 10_000_000)
+    let events = try Discovery.programs(data, for: catalog.channels, now: utc)
+    catalog.events = events
+    return events
+  }
+}

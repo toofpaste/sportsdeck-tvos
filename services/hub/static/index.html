@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SportsDeck • Companion</title><link rel="stylesheet" href="/static/style.css"><script defer src="/static/app.js"></script></head>
+<body>
+<header><div class="brand"><svg width="40" height="36" viewBox="0 0 50 40" aria-hidden="true"><path fill="#69ebc2" d="M37 3H11L0 22h23l-3 5H6l-6 10h26l11-19H14l3-5h14Z"/><path fill="#ff8b65" d="M41 3h8l-6 10h-8Z"/></svg>SPORTSDECK</div><span id="status">Local companion</span></header>
+<main>
+<section id="login"><article class="login"><small>COMPANION ACCESS</small><h1>Pair this device</h1><p>Enter the eight-digit code from the computer running SportsDeck. Codes expire in five minutes.</p><form id="auth"><label>One-use code<input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{8}" maxlength="8"></label><button>Connect</button></form></article></section>
+<section hidden id="desk">
+<nav><button data-tab="sources" class="active">Sources</button><button data-tab="devices">Devices</button><button data-tab="library">Guide & DVR</button><button data-tab="activity">Activity</button><button id="logout">Sign out</button></nav>
+<section id="sources" class="page"><div class="row"><h1>Your lineup</h1><button id="add">+ Add source</button></div>
+<div class="stats" id="stats"></div>
+<article id="editor" hidden><div class="row"><h2>Connect a source</h2><button class="sub" id="close">Close</button></div>
+<form id="provider">
+<div class="two"><label>Source type<select name="kind"><option value="m3u">M3U playlist</option><option value="direct">Direct stream</option><option value="public">Public sports • iptv-org</option><option value="xtream">Xtream</option><option value="dispatcharr">Dispatcharr</option><option value="jellyfin">Jellyfin</option><option value="tunarr">Tunarr</option><option value="web">Web video • yt-dlp</option><option value="addon">HTTP add-on</option><option value="schedule">TheSportsDB</option></select></label><label>Display name<input name="name" required maxlength="60" placeholder="Weekend sports"></label></div>
+<p id="help"></p>
+<label data-for="m3u direct xtream dispatcharr jellyfin tunarr web addon">Address<input type="password" name="url" autocomplete="off" placeholder="https://"></label>
+<div class="two"><label data-for="m3u">Playlist file<input name="file" type="file" accept=".m3u,.m3u8,.gz"></label><label data-for="m3u direct xtream">XMLTV guide file<input name="xml" type="file" accept=".xml,.gz"></label></div>
+<label data-for="m3u direct xtream">Guide subscription<input type="password" autocomplete="off" name="guide" placeholder="Optional XMLTV URL"></label>
+<label data-for="xtream">User<input name="user" autocomplete="off"></label>
+<label data-for="xtream dispatcharr jellyfin schedule">Password or API key<input type="password" autocomplete="new-password" name="secret"></label>
+<div class="two"><label data-for="public">Country code<input name="country" placeholder="US"></label><label data-for="public">Language code<input name="language" placeholder="eng"></label></div>
+<label data-for="public schedule">Catalog category or league ID<input name="category" placeholder="sports"></label>
+<label>Concurrent connections<input type="number" name="limit" min="1" max="12" value="1"></label>
+<label data-for="m3u direct dispatcharr jellyfin tunarr" class="check"><input type="checkbox" name="local">Allow this exact LAN origin</label>
+<div class="row"><button class="sub" value="test">Test import</button><button>Save source</button></div>
+</form></article>
+<div id="cards"></div>
+<article><h2>Send to Apple TV</h2><p>Choose a registered stream or video page. Sending starts playback on paired TVs with SportsDeck open.</p><select id="channel"></select><button id="send">Send to TV</button></article></section>
+<section id="devices" class="page" hidden><h1>Connected devices</h1><article class="two"><div><h2>Add a device</h2><p>Scan to open this page on a trusted phone. For a TV, enter the hub address and TV code in Settings.</p><button id="tv">New TV code</button> <button class="sub" id="phone">Phone code</button><h2 id="code"></h2></div><img id="qr" width="178" height="178" alt="Companion address QR code"></article><div id="clients"></div>
+<article><h2>Apple TV remote</h2><p>Optional pyatv controls require a separate Companion protocol pairing.</p><input id="host" placeholder="Apple TV LAN address"><input id="pin" placeholder="TV PIN" inputmode="numeric" type="password"><div id="commands"></div></article></section>
+<section id="library" class="page" hidden><h1>Guide & DVR</h1><article><h2>Guide mapping</h2><select id="map"></select><input id="guide" placeholder="XMLTV channel ID"><button id="remap">Update mapping</button></article>
+<article><h2>Server recordings</h2><p id="storage"></p><select id="events"></select><div class="two"><label>Minutes before<input id="pre" type="number" min="0" value="2"></label><label>Minutes after<input id="post" type="number" min="0" value="10"></label></div><button id="record">Schedule recording</button><div id="records"></div></article>
+<article><h2>Personalization</h2><form id="prefs"><label>Favorite teams, separated by commas<input name="favorites"></label><label>Sports in display order<input name="order" placeholder="NFL, MLB, NCAA Football"></label><label>One participant alias per line<textarea name="aliases" placeholder="Niners = San Francisco 49ers"></textarea></label><label class="check"><input type="checkbox" name="reserve">Reserve the last connection for viewing</label><button>Save preferences</button></form><button id="backup" class="sub">Export preferences</button><label>Restore preferences<input type="file" id="restore" accept=".json"></label></article></section>
+<section id="activity" class="page" hidden><div class="row"><h1>Activity</h1><button id="reload">Refresh</button></div><article><h2>Active sessions</h2><div id="sessions"></div></article><article><h2>Recovery history</h2><div id="history"></div><button id="export">Export diagnostics</button></article></section>
+</section>
+</main><aside hidden role="status" id="toast"></aside></body></html>

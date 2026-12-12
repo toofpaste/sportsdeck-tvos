@@ -164,15 +164,15 @@ final class XMLGuide: NSObject, XMLParserDelegate {
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.timeZone = TimeZone(secondsFromGMT: 0)
   }
-  func read(_ bytes: Data) throws -> [Event] {
-    let data = try expand(bytes)
+  func read(_ bytes: Data, limit: Int = 24_000_000) throws -> [Event] {
+    let data = try expand(bytes, limit: limit)
     guard !data.contains(0), let xml = String(data: data, encoding: .utf8),
       !xml.contains("<!ENTITY"), !xml.contains("<!DOCTYPE")
     else { throw SourceError.invalid }
-    let p = XMLParser(data: data)
+    let p = XMLParser(stream: InputStream(data: data))
     p.shouldResolveExternalEntities = false
     p.delegate = self
-    guard p.parse() else { throw SourceError.invalid }
+    guard p.parse() else { throw p.parserError ?? SourceError.invalid }
     return events
   }
   func date(_ value: String?) -> Double? {

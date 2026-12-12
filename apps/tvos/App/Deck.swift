@@ -21,6 +21,12 @@ import SwiftUI
   @Published var linked = false
   @Published var focusAudio: UUID?
   @Published var alarm: String?
+  @Published var autoFind = !UserDefaults.standard.bool(forKey: "public.disabled") {
+    didSet { UserDefaults.standard.set(!autoFind, forKey: "public.disabled") }
+  }
+  @Published var adding = false
+  @Published var discoveryState = ""
+  let automatic = PublicSports()
   var health: [String: Health] = [:], circuits = [String: Circuit](), capacity = Capacity()
   let audio = AudioFocusManager(), network = NWPathMonitor()
   var refreshID = UUID(), revision = -1
@@ -81,6 +87,7 @@ import SwiftUI
     let id = UUID()
     refreshID = id
     busy = true
+    let discover = autoFind && !ProcessInfo.processInfo.arguments.contains("--demo")
     var result = profile.demo ? demoCatalog() : Catalog()
     let previous = data
     var errors = 0
@@ -93,6 +100,25 @@ import SwiftUI
     func retain(_ rows: [Channel]) {
       let ids = Set(rows.map(\.id))
       append(Catalog(channels: rows, events: previous.events.filter { ids.contains($0.channel) }))
+    }
+    if discover {
+      discoveryState = "Finding sports channels…"
+      do {
+        var fresh = try await automatic.refresh()
+        guard id == refreshID else { return }
+        if fresh.events.isEmpty {
+          let ids = Set(fresh.channels.map(\.id))
+          fresh.events = previous.events.filter { ids.contains($0.channel) }
+        }
+        append(fresh)
+        if data.channels.isEmpty { data = result }
+        discoveryState = "\(fresh.channels.count) public feeds"
+      } catch {
+        retain(previous.channels.filter { $0.kind == "public" })
+        discoveryState = "Discovery unavailable"
+      }
+    } else {
+      discoveryState = ""
     }
     for src in sources where src.enabled {
       do { append(try await src.load()) } catch {
@@ -136,6 +162,18 @@ import SwiftUI
     notice = errors == 0 ? "" : "\(errors) unavailable • keeping last guide where possible"
     try? Vault.cache(result)
     if let send, let c = result.channels.first(where: { $0.id == send }) { watch(channel: c) }
+    if discover && result.channels.contains(where: { $0.kind == "public" }) {
+      Task {
+        guard let guide = try? await automatic.guide(), id == refreshID, !guide.isEmpty else {
+          return
+        }
+        let publicIDs = Set(data.channels.filter { $0.kind == "public" }.map(\.id))
+        var ids = Set<String>()
+        let merged = data.events.filter { !publicIDs.contains($0.channel) } + guide
+        data.events = merged.filter { ids.insert($0.id).inserted }.sorted { $0.start < $1.start }
+        try? Vault.cache(data)
+      }
+    }
   }
   func maintain() async {
     await refresh()
@@ -231,7 +269,7 @@ import SwiftUI
         id: "channel/" + c.id, title: c.name, league: c.group, start: utc, end: utc + 86400,
         channel: c.id,
         coverage: c.kind == "recording" ? .replay : c.kind == "tunarr" ? .personal : .full)
-    play(event, source: c)
+    play(event, source: c, add: adding)
   }
   func play(_ event: Event, source: Channel? = nil, add: Bool = false) {
     if let tile = tiles.first(where: { $0.event.id == event.id }) {
@@ -239,6 +277,7 @@ import SwiftUI
       showPlayer = true
       return
     }
+    let add = add || adding
     if add && tiles.count >= 4 {
       notice = "Layout full • close a tile first"
       return
@@ -247,6 +286,7 @@ import SwiftUI
       notice = "No playable source available"
       return
     }
+    adding = false
     if !add { stopAll() }
     let tile = Tile(self, event, choice)
     tiles.append(tile)
@@ -277,6 +317,7 @@ import SwiftUI
     trim()
   }
   func stopAll() {
+    adding = false
     tiles.forEach { $0.stop() }
     tiles = []
     listen(nil)

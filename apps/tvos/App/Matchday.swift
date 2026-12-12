@@ -1,0 +1,293 @@
+import SwiftUI
+
+private func symbol(_ text: String) -> String {
+  let names = [
+    ("nfl", "football.fill"), ("football", "football.fill"), ("mlb", "baseball.fill"),
+    ("nba", "basketball.fill"), ("basketball", "basketball.fill"), ("nhl", "hockey.puck.fill"),
+    ("golf", "figure.golf"), ("tennis", "tennisball.fill"), ("soccer", "soccerball"),
+    ("racing", "flag.checkered.2.crossed"), ("motorsport", "flag.checkered.2.crossed"),
+    ("boxing", "figure.boxing"), ("rugby", "figure.rugby"), ("cricket", "figure.cricket"),
+  ]
+  return names.first { text.lowercased().contains($0.0) }?.1 ?? "sportscourt.fill"
+}
+private func channelTitle(_ c: Channel, _ hidden: Bool) -> String {
+  hidden && ["web", "recording", "addon"].contains(c.kind) ? "\(c.group) \(c.id.prefix(4))" : c.name
+}
+struct Home: View {
+  @EnvironmentObject var deck: Deck
+  @State var highlighted: Event?
+  @State var station: Channel?
+  @State var detail: Event?
+  @Namespace var region
+  private var live: [Event] {
+    var seen = Set<String>()
+    return deck.data.events.filter { e in
+      guard e.current(deck.now), !e.channel.isEmpty else { return false }
+      let id = e.external.isEmpty ? e.id : e.external
+      return seen.insert(id).inserted
+    }.sorted { deck.favorite($0) && !deck.favorite($1) }
+  }
+  var body: some View {
+    let events = live
+    let game = highlighted ?? (station == nil ? events.first : nil)
+    let c = station ?? (game == nil ? deck.data.channels.first : nil)
+    ScrollView {
+      LazyVStack(alignment: .leading, spacing: 10) {
+        if deck.data.channels.isEmpty && !deck.busy {
+          Heading(title: "Matchday")
+          Welcome()
+        } else {
+          spotlight(game, c)
+          EventRail(title: "Live Now", events: events) { e in
+            highlighted = e
+            station = nil
+          }
+          ChannelRail(title: "Sports channels", channels: Array(deck.data.channels.prefix(140))) {
+            ch in
+            highlighted = nil
+            station = ch
+          }
+          EventRail(
+            title: "Your Teams",
+            events: deck.data.events.filter { $0.end > deck.now && deck.favorite($0) })
+          EventRail(
+            title: "Starting Soon",
+            events: deck.data.events.filter { $0.start > deck.now && $0.start < deck.now + 7200 })
+          ChannelRail(
+            title: "Continue Watching",
+            channels: deck.profile.recent.compactMap { id in
+              deck.data.channels.first { $0.id == id }
+            })
+          EventRail(
+            title: "Upcoming Today",
+            events: deck.data.events.filter {
+              $0.start >= deck.now + 7200
+                && Calendar.current.isDateInToday(Date(timeIntervalSince1970: $0.start))
+            })
+          ChannelRail(
+            title: "Reliable Sports Channels",
+            channels: deck.data.channels.filter { (deck.health[$0.id]?.played ?? 0) > 60 }.sorted {
+              (deck.health[$0.id]?.score(utc, preferred: false) ?? 0)
+                > (deck.health[$1.id]?.score(utc, preferred: false) ?? 0)
+            })
+          ChannelRail(
+            title: "Recently Recorded / Replays",
+            channels: deck.data.channels.filter { ["recording", "web", "addon"].contains($0.kind) })
+          ChannelRail(
+            title: "Recently Used Sources",
+            channels: deck.profile.recent.compactMap { id in
+              deck.data.channels.first { $0.id == id }
+            })
+        }
+      }.padding(.bottom, 40)
+    }.focusScope(region).background(Color.ink.ignoresSafeArea())
+      .sheet(item: $detail) { e in EventDetail(event: e) }
+      .onChange(of: deck.now) { _, now in
+        if let event = highlighted, !event.current(now) { highlighted = nil }
+        if let channel = station, !deck.data.channels.contains(where: { $0.id == channel.id }) {
+          station = nil
+        }
+      }
+  }
+  func spotlight(_ game: Event?, _ channel: Channel?) -> some View {
+    let title =
+      game?.label(deck.profile.spoilers) ?? channel.map { channelTitle($0, deck.profile.spoilers) }
+      ?? "Finding sports channels…"
+    return VStack(alignment: .leading, spacing: 14) {
+      Heading(
+        title: deck.adding
+          ? "Choose a game to add" : deck.discoveryState.isEmpty ? "Matchday" : deck.discoveryState)
+      Spacer(minLength: 8)
+      HStack(spacing: 16) {
+        if let game {
+          Label(game.coverage == .demo ? "SYNTHETIC DEMO" : "ON NOW", systemImage: "circle.fill")
+            .foregroundStyle(Color.ember)
+          Text(game.league.uppercased()).foregroundStyle(Color.sea)
+          Text(Date(timeIntervalSince1970: game.start), style: .time)
+        } else if let channel {
+          Label(channel.group.uppercased(), systemImage: "dot.radiowaves.left.and.right")
+            .foregroundStyle(Color.sea)
+          Text(channel.country)
+        }
+      }.font(.caption.bold()).tracking(1.5).padding(.leading, 40)
+      Text(title).font(.system(size: 72, weight: .heavy, design: .rounded)).lineLimit(2)
+        .minimumScaleFactor(0.65)
+        .frame(width: 1110, alignment: .leading).padding(.leading, 40)
+      HStack(spacing: 30) {
+        if game != nil || channel != nil {
+          Button {
+            if let game { deck.play(game) } else if let channel { deck.watch(channel: channel) }
+          } label: {
+            Label(
+              deck.adding ? "Add to multiview" : game != nil ? "Watch best feed" : "Watch channel",
+              systemImage: "play.fill")
+          }
+          .accessibilityIdentifier("primary-watch").prefersDefaultFocus(true, in: region)
+          if let game {
+            Button {
+              detail = game
+            } label: {
+              Label("Details & feeds", systemImage: "list.bullet")
+            }
+            Button {
+              deck.play(game, add: true)
+            } label: {
+              Label("Multiview", systemImage: "square.grid.2x2.fill")
+            }
+          } else if let channel {
+            Button {
+              deck.adding = true
+              deck.watch(channel: channel)
+            } label: {
+              Label("Multiview", systemImage: "square.grid.2x2.fill")
+            }
+            Button(deck.profile.favorites.contains(channel.name) ? "★ Saved" : "☆ Favorite") {
+              deck.toggleFavorite(channel.name)
+            }
+          }
+        } else {
+          ProgressView()
+        }
+      }.padding(.horizontal, 40).padding(.vertical, 24)
+    }.padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 405, alignment: .leading)
+      .background {
+        Image(uiImage: UIImage(named: "Night.png") ?? UIImage()).resizable().scaledToFill().frame(
+          maxWidth: .infinity, maxHeight: 490
+        ).clipped().accessibilityHidden(true)
+      }
+  }
+}
+struct EventRail: View {
+  let title: String, events: [Event]
+  var highlight: ((Event) -> Void)? = nil
+  var body: some View {
+    if !events.isEmpty {
+      VStack(alignment: .leading, spacing: 0) {
+        HStack {
+          Text(title).font(.title3.bold())
+          Spacer()
+          Label("Play immediately", systemImage: "playpause.fill").foregroundStyle(.secondary).font(
+            .caption)
+        }.padding(.horizontal, 40)
+        ScrollView(.horizontal, showsIndicators: false) {
+          LazyHStack(spacing: 26) {
+            ForEach(events.prefix(100)) { event in EventCard(event: event, highlight: highlight) }
+          }.padding(.horizontal, 40).padding(.vertical, 27)
+        }.focusSection()
+      }
+    }
+  }
+}
+struct EventCard: View {
+  @EnvironmentObject var deck: Deck
+  let event: Event
+  var highlight: ((Event) -> Void)?
+  @State var detail = false
+  @FocusState var focused: Bool
+  var body: some View {
+    let live = event.current(deck.now)
+    let label = event.label(deck.profile.spoilers)
+    let count = deck.options(event).filter { $0.1 >= .verifiedMapping }.count
+    Button {
+      if live && count > 0 { deck.play(event) } else { detail = true }
+    } label: {
+      BroadcastFace(
+        title: label, kicker: event.league,
+        badge: event.coverage == .demo ? "DEMO" : live ? "NOW" : event.status.uppercased(),
+        icon: symbol(event.section), focused: focused
+      ) {
+        Text(Date(timeIntervalSince1970: event.start), format: .dateTime.weekday().hour().minute())
+        Spacer()
+        Label("\(count)", systemImage: "dot.radiowaves.left.and.right")
+      }
+    }.buttonStyle(.plain).focused($focused)
+      .onChange(of: focused) { _, value in if value { highlight?(event) } }
+      .accessibilityLabel("\(event.league), \(label), \(event.coverage.rawValue), \(count) sources")
+      .onPlayPauseCommand { if live { deck.play(event) } }
+      .contextMenu {
+        Button("Details & feeds") { detail = true }
+        if live { Button("Add to multiview") { deck.play(event, add: true) } }
+        Button("Remind me") { deck.profile.reminders.insert(event.id) }
+      }
+      .sheet(isPresented: $detail) { EventDetail(event: event) }
+  }
+}
+struct BroadcastFace<Footer: View>: View {
+  let title: String, kicker: String, badge: String, icon: String, focused: Bool
+  @ViewBuilder var footer: () -> Footer
+  @Environment(\.accessibilityReduceMotion) var reduced
+  var body: some View {
+    let colors: [Color] = [.teal, .blue, .indigo, .orange, .purple]
+    let color = colors[Int((UInt64(key(kicker + title), radix: 16) ?? 0) % 5)]
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text(kicker.uppercased()).lineLimit(1).foregroundStyle(Color.sea)
+        Spacer()
+        Text(badge).foregroundStyle(Color.ember)
+      }.font(.system(size: 22, weight: .bold))
+      Text(title).font(.system(size: 34, weight: .bold)).lineLimit(2).minimumScaleFactor(0.76)
+      Spacer(minLength: 0)
+      HStack { footer() }.font(.system(size: 23, weight: .medium)).foregroundStyle(
+        .white.opacity(0.84))
+    }.padding(25).frame(width: 420, height: 220, alignment: .leading)
+      .background(alignment: .bottomTrailing) {
+        Image(systemName: icon).font(.system(size: 182, weight: .black)).foregroundStyle(
+          .white.opacity(0.09)
+        ).rotationEffect(.degrees(-18)).offset(x: 33, y: 20).accessibilityHidden(true)
+      }
+      .background(
+        LinearGradient(
+          colors: [color.opacity(focused ? 0.64 : 0.36), .ink], startPoint: .topTrailing,
+          endPoint: .bottomLeading)
+      )
+      .clipShape(RoundedRectangle(cornerRadius: 23))
+      .overlay(
+        RoundedRectangle(cornerRadius: 23).stroke(
+          focused ? .white : Color.white.opacity(0.16), lineWidth: focused ? 6 : 1)
+      )
+      .scaleEffect(focused && !reduced ? 1.045 : 1)
+      .animation(reduced ? nil : .easeOut(duration: 0.16), value: focused)
+  }
+}
+struct ChannelRail: View {
+  @EnvironmentObject var deck: Deck
+  let title: String, channels: [Channel]
+  var highlight: ((Channel) -> Void)? = nil
+  @FocusState var selected: String?
+  var body: some View {
+    if !channels.isEmpty {
+      VStack(alignment: .leading, spacing: 0) {
+        Text(title).font(.title3.bold()).padding(.horizontal, 40)
+        ScrollView(.horizontal, showsIndicators: false) {
+          LazyHStack(spacing: 26) {
+            ForEach(channels) { c in
+              Button {
+                deck.watch(channel: c)
+              } label: {
+                BroadcastFace(
+                  title: channelTitle(c, deck.profile.spoilers), kicker: c.group, badge: c.country,
+                  icon: symbol(c.name), focused: selected == c.id
+                ) {
+                  Label(deck.adding ? "Add to grid" : "Watch", systemImage: "play.fill")
+                  Spacer()
+                  if deck.profile.favorites.contains(c.name) { Image(systemName: "star.fill") }
+                }
+              }.buttonStyle(.plain).focused($selected, equals: c.id)
+                .onPlayPauseCommand { deck.watch(channel: c) }
+                .contextMenu {
+                  Button("Add to multiview") {
+                    deck.adding = true
+                    deck.watch(channel: c)
+                  }
+                  Button("Toggle favorite") { deck.toggleFavorite(c.name) }
+                }
+            }
+          }.padding(.horizontal, 40).padding(.vertical, 27)
+        }.focusSection()
+          .onChange(of: selected) { _, id in
+            if let c = channels.first(where: { $0.id == id }) { highlight?(c) }
+          }
+      }
+    }
+  }
+}

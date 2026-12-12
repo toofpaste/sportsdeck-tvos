@@ -1,0 +1,10 @@
+[project]
+name="sportsdeck-hub"
+version="0.1.0"
+requires-python=">=3.12,<3.13"
+dependencies=["fastapi", "uvicorn", "qrcode", "defusedxml", "cryptography", "python-multipart"]
+[project.optional-dependencies]
+remote=["pyatv==0.18.0"]
+web=["yt-dlp[default]==2026.12.6"]
+[dependency-groups]
+dev=["pytest","httpx","pyyaml","ruff"]

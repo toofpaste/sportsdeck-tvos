@@ -247,6 +247,11 @@ struct Settings: View {
       }
       Form {
         Section("Viewing") {
+          Toggle("Find public sports automatically", isOn: $deck.autoFind)
+            .onChange(of: deck.autoFind) { _, _ in Task { await deck.refresh() } }
+          Text(
+            "Fetches public channel listings and available U.S. guide data. Coverage varies by region."
+          ).font(.caption)
           Toggle("Hide spoilers", isOn: $deck.profile.spoilers)
           Toggle("Synthetic demo", isOn: $deck.profile.demo).onChange(of: deck.profile.demo) {
             _, _ in Task { await deck.refresh() }
