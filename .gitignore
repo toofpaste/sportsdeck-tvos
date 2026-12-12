@@ -1,0 +1,14 @@
+.build/
+.venv/
+.env*
+*.sqlite*
+*.pem
+*.ipa
+*.p12
+*.mobileprovision
+__pycache__/
+.pytest_cache/
+DerivedData/
+xcuserdata/
+.DS_Store
+out/
