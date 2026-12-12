@@ -1,0 +1,54 @@
+name: SportsDeck
+options:
+  deploymentTarget:
+    tvOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    MARKETING_VERSION: '0.1.0'
+    CURRENT_PROJECT_VERSION: '1'
+    TARGETED_DEVICE_FAMILY: 3
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  SportsDeck:
+    type: application
+    platform: tvOS
+    sources:
+      - App
+      - ../../Sources/Deck
+      - ../../THIRD_PARTY_NOTICES.txt
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tv.sportsdeck.viewer
+        INFOPLIST_KEY_CFBundleDisplayName: SportsDeck
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Connect to your SportsDeck companion and local TV sources.
+        ASSETCATALOG_COMPILER_APPICON_NAME: SportsDeck
+        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/../../Sources/CZlib"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    info:
+      path: Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoadsForMedia: true
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [sportsdeck]
+  RemoteTests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: [Tests]
+    dependencies:
+      - target: SportsDeck
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tv.sportsdeck.remoteTests
+        TEST_TARGET_NAME: SportsDeck
+schemes:
+  SportsDeck:
+    build:
+      targets:
+        SportsDeck: all
+        RemoteTests: [test]
+    test:
+      targets: [RemoteTests]

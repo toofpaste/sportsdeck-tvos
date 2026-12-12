@@ -1,0 +1,176 @@
+import Foundation
+import AVFoundation
+import Network
+import SwiftUI
+
+@MainActor final class Deck:ObservableObject {
+    @Published var profile:Profile {didSet{save(profile,"profile.v1")}}
+    @Published var sources:[Source]
+    @Published var hub:Hub?
+    @Published var data=Catalog(),tiles=[Tile](),expanded:UUID?,showPlayer=false,notice="",busy=false
+    @Published var online=true,active=true,pressure=false,history=[String](),now=utc,linked=false
+    @Published var focusAudio:UUID?,alarm:String?
+    var health:[String:Health]=[:],circuits=[String:Circuit](),capacity=Capacity()
+    let audio=AudioFocusManager(),network=NWPathMonitor()
+    var refreshID=UUID(),revision = -1
+    private var notified=Set<String>()
+    init(){
+        profile=UserDefaults.standard.data(forKey:"profile.v1").flatMap{try? JSONDecoder().decode(Profile.self,from:$0)} ?? Profile()
+        sources=Vault.get("sources").flatMap{try? JSONDecoder().decode([Source].self,from:$0)} ?? []
+        hub=Vault.get("hub").flatMap{try? JSONDecoder().decode(Hub.self,from:$0)}
+        health=UserDefaults.standard.data(forKey:"health.v1").flatMap{try? JSONDecoder().decode([String:Health].self,from:$0)} ?? [:]
+        if ProcessInfo.processInfo.arguments.contains("--demo"){profile.demo=true}
+        data=(try? Vault.read()) ?? Catalog()
+        if profile.demo && data.channels.isEmpty {data=demoCatalog()}
+        network.pathUpdateHandler={ [weak self] path in Task{@MainActor in self?.online=path.status == .satisfied}}
+        network.start(queue:DispatchQueue(label:"SportsDeck.Network"))
+        try? AVAudioSession.sharedInstance().setCategory(.playback)
+        try? AVAudioSession.sharedInstance().setActive(true)
+    }
+    func save<T:Encodable>(_ obj:T,_ key:String){
+        if let bytes=try? JSONEncoder().encode(obj),bytes.count<96000 {UserDefaults.standard.set(bytes,forKey:key)}
+    }
+    func log(_ line:String){history=Array(([line]+history).prefix(36))}
+    func updateSources(_ items:[Source])async {
+        do {
+            try Vault.put("sources",JSONEncoder().encode(items));sources=items
+            await refresh()
+        } catch {notice="Keychain unavailable • pair again or re-enter source"}
+    }
+    func pair(_ address:String,_ code:String)async{
+        guard let base=mediaURL(address) else{notice="Check companion address";return}
+        do{
+            var client=Hub(root:base,token:"")
+            let reply:[String:String]=try await client.call("pair",["code":code,"name":"Apple TV"])
+            guard let token=reply["token"] else{throw SourceError.invalid}
+            client.token=token;try Vault.put("hub",JSONEncoder().encode(client))
+            hub=client;revision = -1;await refresh()
+        }catch{notice="Pairing failed • request a new code"}
+    }
+    func refresh()async{
+        let id=UUID();refreshID=id;busy=true
+        var result=profile.demo ? demoCatalog():Catalog()
+        let previous=data
+        var errors=0,send:String?
+        func append(_ part:Catalog){result.channels+=part.channels;result.events+=part.events;result.aliases.merge(part.aliases){_,v in v}}
+        func retain(_ rows:[Channel]){
+            let ids=Set(rows.map(\.id))
+            append(Catalog(channels:rows,events:previous.events.filter{ids.contains($0.channel)}))
+        }
+        for src in sources where src.enabled {
+            do {append(try await src.load())}
+            catch {errors+=1;retain(previous.channels.filter{$0.account==src.id})}
+            guard id==refreshID else{return}
+        }
+        if let hub {
+            do{
+                let response:SyncData=try await hub.call("catalog")
+                guard id==refreshID else{return}
+                linked=true;append(response.catalog)
+                if revision != response.revision{
+                    if !response.favorites.isEmpty {profile.favorites=response.favorites}
+                    if !response.order.isEmpty {profile.order=response.order+sports.filter{!response.order.contains($0)}}
+                    revision=response.revision
+                }
+                send=response.send
+            }catch{
+                linked=false;errors+=1
+                retain(previous.channels.filter{$0.kind != "demo" && $0.url.isEmpty})
+            }
+        }else{linked=false}
+        guard id==refreshID else{return}
+        var seen=Set<String>()
+        result.channels=result.channels.filter{seen.insert($0.id).inserted}
+        seen=[];result.events=result.events.filter{seen.insert($0.id).inserted}.sorted{$0.start<$1.start}
+        data=result;now=utc;busy=false
+        notice=errors==0 ? "":"\(errors) unavailable • keeping last guide where possible"
+        try? Vault.cache(result)
+        if let send, let c=result.channels.first(where:{$0.id==send}){watch(channel:c)}
+    }
+    func maintain()async{
+        await refresh()
+        var ticks=0
+        while !Task.isCancelled {
+            try? await Task.sleep(for:.seconds(10));if Task.isCancelled{return}
+            now=utc;ticks+=1;save(health,"health.v1")
+            pressure=ProcessInfo.processInfo.thermalState.rawValue>=ProcessInfo.ThermalState.serious.rawValue
+            trim()
+            for event in data.events where profile.reminders.contains(event.id) && event.start-now<=300 && event.end>now && notified.insert(event.id).inserted{
+                alarm="Starting soon • "+event.label(profile.spoilers)
+            }
+            if ticks%90==0 {await refresh()}
+            else if let hub,active,online {
+                do {
+                    let state:[String:String]=try await hub.call("status")
+                    if state["revision"] != String(revision) || state["send"] != "" || !linked {await refresh()}
+                    linked=true
+                } catch {linked=false}
+            }
+        }
+    }
+    func toggleFavorite(_ name:String) {
+        if profile.favorites.contains(name){profile.favorites.removeAll{$0==name}}
+        else{profile.favorites.append(name)}
+    }
+    func favorite(_ e:Event)->Bool {profile.favorites.contains(where:{e.title.localizedCaseInsensitiveContains($0) || $0==e.league})}
+    func observe(_ c:Channel,seconds:Double,first:Bool,log:AVPlayerItemAccessLogEvent?){
+        var h=health[c.id] ?? Health();h.decay(utc);h.played+=1
+        if first {h.starts+=1;h.startup=seconds}
+        if let log,log.indicatedBitrate>0,log.observedBitrate>0{h.headroom=log.observedBitrate/log.indicatedBitrate}
+        if seconds>120 {circuits[c.id]=nil}
+        health[c.id]=h
+    }
+    func stall(_ c:Channel){health[c.id,default:Health()].stalled+=1}
+    func failure(_ c:Channel){
+        guard online,!pressure else{return}
+        circuits[c.id,default:Circuit()].fail(clockNow)
+        health[c.id,default:Health()].failures+=1
+        log("Source \(key(c.id).prefix(5)) • cooldown")
+    }
+    func options(_ event:Event)->[(Channel,Confidence)] {
+        if event.id.hasPrefix("channel/") {
+            return data.channels.filter{$0.id==event.channel && !profile.blocked.contains(event.id+"/"+$0.id)}.map{($0,.explicit)}
+        }
+        return data.matches(event,now:utc,blocked:profile.blocked,approved:profile.approved)
+    }
+    func candidates(_ event:Event,avoid:Channel?=nil,holding:String="")->[Channel]{
+        func score(_ c:Channel)->Double{
+            (health[c.id] ?? Health()).score(utc,preferred:profile.preferred.contains(c.id)) - (avoid?.origin==c.origin ? 0.15:0)
+        }
+        return options(event).filter{ c,rank in
+            guard rank >= .verifiedMapping,c.id != avoid?.id,(circuits[c.id]?.ready ?? 0)<=clockNow,
+                  c.kind=="demo" || (!c.url.isEmpty ? mediaURL(c.url) != nil : linked) else{return false}
+            var budget=capacity
+            budget.release(holding)
+            return c.account==avoid?.account || budget.reserve("test",account:c.account,limit:c.limit,now:clockNow)
+        }.map{$0.0}.sorted{score($0)>score($1)}
+    }
+    func watch(channel c:Channel){
+        let event=data.events.first{$0.channel==c.id && $0.current(utc)} ?? Event(id:"channel/"+c.id,title:c.name,league:c.group,start:utc,end:utc+86400,channel:c.id,coverage:c.kind=="recording" ? .replay:c.kind=="tunarr" ? .personal:.full)
+        play(event,source:c)
+    }
+    func play(_ event:Event,source:Channel?=nil,add:Bool=false){
+        if let tile=tiles.first(where:{$0.event.id==event.id}){if let source{tile.retry(source,lock:true)};showPlayer=true;return}
+        if add && tiles.count>=4 {notice="Layout full • close a tile first";return}
+        guard let choice=source ?? candidates(event).first else {notice="No playable source available";return}
+        if !add {stopAll()}
+        let tile=Tile(self,event,choice);tiles.append(tile)
+        if tiles.count==1 {listen(tile.id)}
+        expanded=nil;tile.start();trim();showPlayer=true
+        profile.recent=Array(([choice.id]+profile.recent.filter{$0 != choice.id}).prefix(16))
+    }
+    func listen(_ id:UUID?){audio.apply(id,tiles);focusAudio=id;trim()}
+    func bitrate(for id:UUID)->Double{tiles.count<=1 || id==audio.selected ? 0:pressure ? 800000:2500000}
+    func trim(){for tile in tiles {tile.player.currentItem?.preferredPeakBitRate=bitrate(for:tile.id)}}
+    func close(_ tile:Tile){
+        tile.stop();tiles.removeAll{$0.id==tile.id};expanded=nil
+        if audio.selected==tile.id {listen(tiles.first?.id)}
+        if tiles.isEmpty {showPlayer=false};trim()
+    }
+    func stopAll(){tiles.forEach{$0.stop()};tiles=[];listen(nil);showPlayer=false;expanded=nil}
+    func restore(){
+        let list=profile.saved.compactMap{id in data.events.first{$0.id==id && $0.current(utc)}}
+        if list.isEmpty {notice="Saved events are unavailable";return}
+        stopAll();for event in list.prefix(4) {play(event,add:true)}
+    }
+}

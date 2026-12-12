@@ -1,0 +1,3 @@
+SportsDeck 0.1.0
+Original SwiftUI app with Apple system frameworks and system zlib. No AerioTV, MPVKit, or other third-party application code bundled.
+Synthetic video test patterns generated with FFmpeg. DejaVu Sans Bold used to render test labels.
