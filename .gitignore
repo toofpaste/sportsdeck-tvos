@@ -13,3 +13,9 @@ xcuserdata/
 .DS_Store
 out/
 .tools/
+
+bundle/
+Remote.xcresult/
+captures/
+apps/tvos/Info.plist
+apps/tvos/*.xcodeproj/

@@ -1,0 +1,677 @@
+[
+  {
+    "url": "https://github.com/jonzey231/AerioTV",
+    "commit": "fd2a9105a5707e86df88f10b5c3aed932d8e69e8",
+    "retrieved": "2026-12-12T23:29:40.716011+00:00",
+    "latestRelease": "v1.8.45",
+    "license": "AGPL-3.0-or-later",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "reference only",
+    "validation": "tvOS compile failed on Xcode 26.6, Actions 49040874599",
+    "licenseFiles": [
+      "LICENSE",
+      "LICENSE-EXCEPTIONS.md",
+      "THIRD_PARTY_LICENSES.md"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "LICENSE-EXCEPTIONS.md",
+      "THIRD_PARTY_LICENSES.md",
+      "Aerio.xcodeproj/project.pbxproj",
+      "README.md",
+      "AerioTVUITests/AerioTVUITests.swift"
+    ],
+    "dependentPaths": []
+  },
+  {
+    "url": "https://github.com/Dispatcharr/Dispatcharr",
+    "commit": "7448c4ad4e39256c3a810db12fc674ee52147617",
+    "retrieved": "2026-12-12T23:29:40.981273+00:00",
+    "latestRelease": "v0.34.1",
+    "license": "AGPL-3.0",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [
+      "sha256:3716ebb0aba133fe8b3d311505dc49966b7fddff742d9ab710ccd19d04658195"
+    ],
+    "mode": "REST and HLS",
+    "validation": "container digest and tag API paths checked, no live server acceptance",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "pyproject.toml",
+      "apps/accounts/__init__.py"
+    ],
+    "dependentPaths": [
+      "services/hub",
+      "deploy"
+    ],
+    "reviewCommit": "d45a431b93767724915403ce7ca9409f87b57298",
+    "tag": "v0.34.1"
+  },
+  {
+    "url": "https://github.com/iptv-org/iptv",
+    "commit": "5a50b3baadde9460d98430672e465532dbcbaced",
+    "retrieved": "2026-12-12T23:29:40.685573+00:00",
+    "latestRelease": null,
+    "license": "Unlicense",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "protocol or catalog",
+    "validation": "downloaded catalog parsed in Swift",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "package.json",
+      "scripts/api.ts"
+    ],
+    "dependentPaths": [
+      "Sources/Deck/Discovery.swift"
+    ]
+  },
+  {
+    "url": "https://github.com/iptv-org/api",
+    "commit": "54e5b945c7de5c28738b3ae394ba09bd9ad0f87b",
+    "retrieved": "2026-12-12T23:29:40.590939+00:00",
+    "latestRelease": null,
+    "license": "Unlicense",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "protocol or catalog",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md"
+    ],
+    "dependentPaths": [
+      "services/hub/catalog.py"
+    ]
+  },
+  {
+    "url": "https://github.com/iptv-org/database",
+    "commit": "cf29f48b37b8339aff5920e55f2ffaf92c925542",
+    "retrieved": "2026-12-12T23:29:40.372746+00:00",
+    "latestRelease": null,
+    "license": "Unlicense",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "protocol or catalog",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "package.json",
+      ".prettierrc.js"
+    ],
+    "dependentPaths": [
+      "services/hub/catalog.py"
+    ]
+  },
+  {
+    "url": "https://github.com/iptv-org/epg",
+    "commit": "e259021d44d38c1a4042aee51293fe953842ad2b",
+    "retrieved": "2026-12-12T23:29:40.693507+00:00",
+    "latestRelease": null,
+    "license": "Unlicense",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "external selected-channel job",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "package.json",
+      ".prettierrc.js"
+    ],
+    "dependentPaths": [
+      "deploy/grab.py"
+    ]
+  },
+  {
+    "url": "https://github.com/jellyfin/jellyfin",
+    "commit": "645b8138e9a5619627a0a14fbdd4e9187b23d749",
+    "retrieved": "2026-12-12T23:29:42.774427+00:00",
+    "latestRelease": "v12.4",
+    "license": "GPL-2.0",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "protocol or catalog",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "Emby.Naming/Audio/AlbumParser.cs"
+    ],
+    "dependentPaths": [
+      "services/hub/catalog.py"
+    ]
+  },
+  {
+    "url": "https://github.com/jellyfin/jellyfin-sdk-swift",
+    "commit": "ed63079fb1826129fd309f76cbbc0e29b9a736e2",
+    "retrieved": "2026-12-12T23:30:12.795885+00:00",
+    "latestRelease": null,
+    "license": "MPL-2.0",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "reference only",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE.md"
+    ],
+    "reviewFiles": [
+      "LICENSE.md",
+      "Package.swift",
+      "README.md",
+      "Package.swift"
+    ],
+    "dependentPaths": []
+  },
+  {
+    "url": "https://github.com/jellyfin/Swiftfin",
+    "commit": "97aca4cb2f9351dba42f4e78a8249096b9061f42",
+    "retrieved": "2026-12-12T23:29:43.179003+00:00",
+    "latestRelease": "1.7.1",
+    "license": "MPL-2.0",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "reference only",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE.md"
+    ],
+    "reviewFiles": [
+      "LICENSE.md",
+      "README.md",
+      "Swiftfin.xcodeproj/project.pbxproj",
+      "Shared/App/SwiftfinApp+configure.swift"
+    ],
+    "dependentPaths": []
+  },
+  {
+    "url": "https://github.com/chrisbenincasa/tunarr",
+    "commit": "adc7d557ad2315a8f456df8245f04b01190c23a3",
+    "retrieved": "2026-12-12T23:29:43.242232+00:00",
+    "latestRelease": "v2026.11.3",
+    "license": "Zlib",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [
+      "sha256:2652fda0d1058975e586916c32943562dd846cc13416fec727ac7aee181825d9"
+    ],
+    "mode": "M3U and XMLTV",
+    "validation": "container digest and tag API paths checked, no live server acceptance",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "package.json",
+      "commitlint.config.ts"
+    ],
+    "dependentPaths": [
+      "services/hub",
+      "deploy"
+    ],
+    "reviewCommit": "c79fff7e49067f479d891fbda45df13f3a656116",
+    "tag": "v2026.11.3"
+  },
+  {
+    "url": "https://github.com/yattee/yattee",
+    "commit": "10ea2798eee437b70cb4670a0d1ec2763d52596b",
+    "retrieved": "2026-12-12T23:29:43.498475+00:00",
+    "latestRelease": "v1.5.1",
+    "license": "AGPL-3.0",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "reference only",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "Yattee.xcodeproj/project.pbxproj",
+      "Yattee/AppDelegate.swift"
+    ],
+    "dependentPaths": []
+  },
+  {
+    "url": "https://github.com/yt-dlp/yt-dlp",
+    "commit": "8e2116f51251506f0f041f089695a375b528ed4b",
+    "retrieved": "2026-12-12T23:29:43.784420+00:00",
+    "latestRelease": "2026.12.06",
+    "license": "Unlicense",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "optional web worker",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE",
+      "THIRD_PARTY_LICENSES.txt"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "THIRD_PARTY_LICENSES.txt",
+      "README.md",
+      "pyproject.toml",
+      "bundle/__init__.py"
+    ],
+    "dependentPaths": [
+      "services/hub",
+      "deploy"
+    ],
+    "reviewCommit": "3a5a0766257299e7f57e77881efc8650b6feef13",
+    "tag": "2026.12.06"
+  },
+  {
+    "url": "https://github.com/bobsupra/NuvioTVOS",
+    "commit": "dd2d987859023019f6adaa41ab336a0609d8914b",
+    "retrieved": "2026-12-12T23:29:44.925991+00:00",
+    "latestRelease": "tvos-beta-3.5.8",
+    "license": "GPL-3.0",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "reference only",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "MPVKit/Demo/Demo-iOS/Demo-iOS/ContentView.swift"
+    ],
+    "dependentPaths": []
+  },
+  {
+    "url": "https://github.com/Stremio/stremio-addon-sdk",
+    "commit": "7df8b5c0b65e6c475ea053a392543bd36887bcb7",
+    "retrieved": "2026-12-12T23:29:45.695471+00:00",
+    "latestRelease": "v1.1.4",
+    "license": "MIT",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "protocol or catalog",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE.md"
+    ],
+    "reviewFiles": [
+      "LICENSE.md",
+      "README.md",
+      "package.json",
+      ".eslintrc.js"
+    ],
+    "dependentPaths": [
+      "services/hub/catalog.py"
+    ]
+  },
+  {
+    "url": "https://github.com/johnpc/telly-apple",
+    "commit": "7751e9d8a5ee75c1b2ae625f2dae29d6414ba286",
+    "retrieved": "2026-12-12T23:29:45.786635+00:00",
+    "latestRelease": null,
+    "license": "MIT",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "reference only",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "Telly.xcodeproj/project.pbxproj",
+      "Telly/App/AppEnvironment+CatchupFactory.swift"
+    ],
+    "dependentPaths": []
+  },
+  {
+    "url": "https://github.com/kodi-pvr/pvr.iptvsimple",
+    "commit": "50f9fbcc7facbee49dcd6d5c0f487ca6e8ffb1a4",
+    "retrieved": "2026-12-12T23:29:46.072415+00:00",
+    "latestRelease": "23.1.0-Q",
+    "license": "GPL-2.0",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "reference only",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE.md"
+    ],
+    "reviewFiles": [
+      "LICENSE.md",
+      "CMakeLists.txt",
+      "README.md",
+      "src/IptvSimple.cpp"
+    ],
+    "dependentPaths": []
+  },
+  {
+    "url": "https://github.com/fdm96/Orbrisa",
+    "commit": "cd0efa325872abd26007602e6b228df47d81f6c8",
+    "retrieved": "2026-12-12T23:29:46.883515+00:00",
+    "latestRelease": "v1.0.0",
+    "license": "No project grant found",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "reference only",
+    "validation": "not copied",
+    "licenseFiles": [
+      "THIRD_PARTY_NOTICES.md"
+    ],
+    "reviewFiles": [
+      "THIRD_PARTY_NOTICES.md",
+      "Orbrisa.xcodeproj/project.pbxproj",
+      "README.md",
+      "Orbrisa/FeedDetect.js"
+    ],
+    "dependentPaths": []
+  },
+  {
+    "url": "https://github.com/postlund/pyatv",
+    "commit": "d88abc960e188d3cd2498d19117e75d7711d8600",
+    "retrieved": "2026-12-12T23:29:47.721205+00:00",
+    "latestRelease": "v0.18.0",
+    "license": "MIT",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "optional remote",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE.md"
+    ],
+    "reviewFiles": [
+      "LICENSE.md",
+      "README.md",
+      "pyproject.toml",
+      "docs/assets/js/highlight.9.12.0.min.js"
+    ],
+    "dependentPaths": [
+      "services/hub",
+      "deploy"
+    ],
+    "reviewCommit": "b277a4c8222ecdcbaab8a24e3e713ca44765adb4",
+    "tag": "v0.18.0"
+  },
+  {
+    "url": "https://github.com/actions/runner-images",
+    "commit": "c0ba054dfb3d1a8c4d74e4b0e854bf8b92173b09",
+    "retrieved": "2026-12-12T23:29:48.326684+00:00",
+    "latestRelease": "ubuntu-slim/20261208.78",
+    "license": "MIT",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "reference only",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "images/macos/assets/add-certificate.swift"
+    ],
+    "dependentPaths": []
+  },
+  {
+    "url": "https://github.com/yattee/yattee-server",
+    "commit": "f4ed0338c6f9c77c24cbd3014016a45fe6bfecda",
+    "retrieved": "2026-12-12T23:29:48.633489+00:00",
+    "latestRelease": "v1.0.11",
+    "license": "MIT",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "reference only",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "package.json",
+      "pyproject.toml",
+      "requirements.txt",
+      "auth.py"
+    ],
+    "dependentPaths": []
+  },
+  {
+    "url": "https://github.com/mpvkit/MPVKit",
+    "commit": "d9194243bdc68b87d8989376ab52aee7da6c8e0b",
+    "retrieved": "2026-12-12T23:29:48.763872+00:00",
+    "latestRelease": "1.0.0",
+    "license": "LGPL-3.0",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "reference only",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "Package.swift",
+      "README.md",
+      "Demo/Demo-iOS/Demo-iOS/ContentView.swift"
+    ],
+    "dependentPaths": []
+  },
+  {
+    "url": "https://github.com/actions/checkout",
+    "commit": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+    "retrieved": "2026-12-12T23:29:49.859345+00:00",
+    "latestRelease": "v7.0.1",
+    "license": "MIT",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "CI",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "package.json",
+      "__test__/git-auth-helper.test.ts"
+    ],
+    "dependentPaths": [
+      ".github/workflows",
+      "scripts/ci"
+    ],
+    "reviewCommit": "f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a",
+    "tag": "v7.0.1"
+  },
+  {
+    "url": "https://github.com/actions/upload-artifact",
+    "commit": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+    "retrieved": "2026-12-12T23:29:50.373938+00:00",
+    "latestRelease": "v7.0.2",
+    "license": "MIT",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "CI",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "package.json",
+      "__tests__/merge.test.ts"
+    ],
+    "dependentPaths": [
+      ".github/workflows",
+      "scripts/ci"
+    ],
+    "reviewCommit": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+    "tag": "v7.0.2"
+  },
+  {
+    "url": "https://github.com/actions/download-artifact",
+    "commit": "9000827ccba6bdab643e8b6fd33ac0654aef8333",
+    "retrieved": "2026-12-12T23:29:50.806666+00:00",
+    "latestRelease": "v8.0.2",
+    "license": "MIT",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "CI",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "package.json",
+      "__tests__/download.test.ts"
+    ],
+    "dependentPaths": [
+      ".github/workflows",
+      "scripts/ci"
+    ],
+    "reviewCommit": "9000827ccba6bdab643e8b6fd33ac0654aef8333",
+    "tag": "v8.0.2"
+  },
+  {
+    "url": "https://github.com/actions/setup-python",
+    "commit": "bb5e5575e12eb054fcabfc659449102a2e4d0c9d",
+    "retrieved": "2026-12-12T23:29:51.293736+00:00",
+    "latestRelease": "v7.1.0",
+    "license": "MIT",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "reference only",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "package.json",
+      "__tests__/cache-restore.test.ts"
+    ],
+    "dependentPaths": []
+  },
+  {
+    "url": "https://github.com/astral-sh/setup-uv",
+    "commit": "36300bab3f61b84e19f32b6bd26b7897f3c7e951",
+    "retrieved": "2026-12-12T23:29:51.636092+00:00",
+    "latestRelease": "v10.4.2",
+    "license": "MIT",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "CI",
+    "validation": "metadata review",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "reviewFiles": [
+      "LICENSE",
+      "README.md",
+      "package.json",
+      ".github/scripts/check-all-tests-passed-needs.ts"
+    ],
+    "dependentPaths": [
+      ".github/workflows",
+      "scripts/ci"
+    ],
+    "reviewCommit": "ee84421186f31b8f46adca75ee262c41131dfcbd",
+    "tag": "v10.4.2"
+  },
+  {
+    "url": "https://github.com/yonaskolb/XcodeGen",
+    "license": "MIT",
+    "licenseFiles": [
+      "LICENSE"
+    ],
+    "retrieved": "2026-12-13T00:03:09.200586+00:00",
+    "copiedPaths": [],
+    "changes": [],
+    "validation": "release checksum reviewed",
+    "binaries": [
+      "sha256:85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
+    ],
+    "dependentPaths": [
+      ".github/workflows",
+      "scripts/ci"
+    ],
+    "reviewCommit": null,
+    "tag": "2.49.1",
+    "commit": "9a5e725b6f576216344d5d8f90e3ecab26672501",
+    "mode": "CI generator"
+  },
+  {
+    "url": "https://github.com/astral-sh/uv",
+    "license": "MIT OR Apache-2.0",
+    "licenseFiles": [
+      "LICENSE-MIT",
+      "LICENSE-APACHE"
+    ],
+    "retrieved": "2026-12-13T00:03:09.200598+00:00",
+    "copiedPaths": [],
+    "changes": [],
+    "validation": "release checksum reviewed",
+    "binaries": [
+      "sha256:edd61f7f5728a56cc62455386661860bdfc7bab65872f39b0c25bdcc1d8e1beb"
+    ],
+    "dependentPaths": [
+      "scripts/windows"
+    ],
+    "reviewCommit": null,
+    "tag": "0.13.9",
+    "commit": "6b2d39dcc390293d51c9c0d2bbcd650f4bcbfdce",
+    "mode": "Windows bootstrap"
+  }
+]

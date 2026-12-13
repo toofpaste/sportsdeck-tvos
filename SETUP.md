@@ -1,0 +1,17 @@
+# Start watching on Apple TV
+
+1. In [Releases](https://github.com/toofpaste/sportsdeck-tvos/releases), choose the newest published SportsDeck build. Development builds are prereleases. Download the file ending in **-tvos-unsigned.ipa** and SHA256SUMS. Compare the hash using Get-FileHash in PowerShell or shasum -a 256 on a Mac.
+2. Give that IPA to your existing Apple TV signer, using a tvOS profile for your device. Install on tvOS 18 or later. The original unsigned file cannot launch by itself.
+3. Open SportsDeck. It automatically fetches the iptv-org public sports catalog, prioritizes your region and loads available U.S. XMLTV data. Channels appear before the guide finishes. Turn automatic discovery off in Settings if desired. Access, coverage and availability depend on the broadcaster.
+4. Move across the cards. Select a current event to watch it, or go up to **Details & feeds** for source selection, recording and reminders. Use **Add game** in playback, then select another channel or event. Select a tile for sound, captions and recovery controls. Back returns to browsing. **Stop Playback** releases the sessions.
+5. For additional sources use **Settings → Direct sources** or install the companion. Try Settings → Synthetic demo for four offline test patterns.
+
+## Pair the optional Windows companion
+
+Extract the entire SportsDeck-Hub ZIP on a trusted Windows x64 PC. Verify its SHA-256 first. If Windows marked the downloaded archive as blocked, use Properties → Unblock on the verified ZIP before extracting. In PowerShell, from the extracted folder, run the following with **your PC's private LAN IPv4 address** in place of the example.
+
+    .\scripts\windows\Start.ps1 -Address 192.168.1.20
+
+Start.cmd without arguments binds only to the PC. First launch downloads pinned uv, Python and dependencies. Open the printed address on your phone on the same private Wi-Fi. Enter the console's short-lived code. In **Devices** create a TV code and enter it with the hub address in SportsDeck Settings. Allow Local Network access on the TV. Use **Sources** to add accounts or files and **Guide & DVR** for crosswalks and preferences. New imports sync while the app is open. Leave this PC running for hub sources.
+
+The default LAN transport is HTTP. Keep it on a private, trusted network with no port forwarding. Use a device-trusted HTTPS reverse proxy on other networks. [Windows setup](https://github.com/toofpaste/sportsdeck-tvos/blob/main/docs/WINDOWS_SETUP.md) covers optional tools and backups.

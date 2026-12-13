@@ -120,7 +120,8 @@ struct Home: View {
           } label: {
             Label(
               deck.adding ? "Add to multiview" : game != nil ? "Watch best feed" : "Watch channel",
-              systemImage: "play.fill")
+              systemImage: "play.fill"
+            ).frame(minWidth: 404)
           }
           .accessibilityIdentifier("primary-watch").prefersDefaultFocus(true, in: region)
           if let game {
