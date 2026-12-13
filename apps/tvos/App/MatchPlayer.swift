@@ -181,7 +181,7 @@ private struct MatchPlayer: View {
     surface = nil
     controls = true
     #if DEBUG
-      if deck.testing {
+      if deck.testing && !ProcessInfo.processInfo.arguments.contains("--tv-web-probe") {
         message = selected?.label ?? "Automatic server selection"
         return
       }
@@ -190,7 +190,12 @@ private struct MatchPlayer: View {
       message = "Listing expired. Open Servers to refresh or return to the schedule."
       return
     }
-    guard let web = MatchViewCreate(link) else {
+    #if os(tvOS)
+      let created = MatchViewCreate(link, true)
+    #else
+      let created = MatchViewCreate(link)
+    #endif
+    guard let web = created else {
       message = "Web player unsupported on this device. Try the browser handoff or a native feed."
       return
     }
@@ -203,6 +208,16 @@ private struct MatchPlayer: View {
       guard !Task.isCancelled else { return }
       elapsed += 1
       let state = MatchViewStatus(web)
+      #if DEBUG && os(tvOS)
+        if deck.testing {
+          let flags = MatchViewCapabilities(web)
+          if !flags.isEmpty || elapsed >= 12 {
+            message = "WebKit probe " + (flags.isEmpty ? state : flags)
+            return
+          }
+          continue
+        }
+      #endif
       switch state {
       case "playing":
         message = "Playing"

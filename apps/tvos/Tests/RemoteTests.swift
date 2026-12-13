@@ -88,3 +88,27 @@ extension RemoteTests {
     add(capture)
   }
 }
+
+extension RemoteTests {
+  func testTVWebKitCapabilities() throws {
+    let app = XCUIApplication()
+    app.launchArguments = ["--demo", "--embed-fixture", "--tv-web-probe"]
+    app.launch()
+    let watch = app.buttons["web-watch"].firstMatch
+    XCTAssertTrue(watch.waitForExistence(timeout: 20))
+    let remote = XCUIRemote.shared
+    if !watch.hasFocus { remote.press(.down) }
+    if !watch.hasFocus { remote.press(.left) }
+    XCTAssertTrue(watch.hasFocus)
+    remote.press(.select)
+    let result = app.staticTexts.matching(
+      NSPredicate(format: "label BEGINSWITH 'WebKit probe ' OR label BEGINSWITH 'Web player unsupported'")
+    ).firstMatch
+    XCTAssertTrue(result.waitForExistence(timeout: 25), app.debugDescription)
+    print("TV media probe (mobile, HLS, MSE, MMS) = \(result.label)")
+    if result.label.hasPrefix("Web player unsupported") {
+      throw XCTSkip("Simulator has no usable embedded browser")
+    }
+    XCTAssertTrue(result.label.hasPrefix("WebKit probe 1"))
+  }
+}
