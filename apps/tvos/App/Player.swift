@@ -42,7 +42,8 @@ struct Video: UIViewRepresentable {
     closing = false
   private var lease = "", provider: Hub?, looper: Any?, counter = 0
   private var pending: AVPlayer?, pendingLease = "", pendingSlot = "", pendingProvider: Hub?
-  private var retryAt = 0.0
+  private var retryAt = 0.0, offlineRetry = 0.0
+  private var priorRelease: Task<Void, Never>?
   init(_ deck: Deck, _ event: Event, _ channel: Channel) {
     self.deck = deck
     self.event = event
@@ -65,7 +66,11 @@ struct Video: UIViewRepresentable {
   func toggle() {
     playing.toggle()
     if playing {
-      player.play()
+      if player.currentItem == nil && recovery.phase != .exhausted {
+        retry(lock: recovery.locked)
+      } else {
+        player.play()
+      }
     } else {
       player.pause()
       cancelPending()
@@ -91,7 +96,11 @@ struct Video: UIViewRepresentable {
   }
   func release(_ session: String, _ server: Hub?) {
     if !session.isEmpty, let server {
-      Task { try? await server.send("release", ["lease": session]) }
+      let previous = priorRelease
+      priorRelease = Task {
+        await previous?.value
+        try? await server.send("release", ["lease": session])
+      }
     }
   }
   func detach() {
@@ -105,6 +114,7 @@ struct Video: UIViewRepresentable {
     provider = nil
   }
   func cancelPending() {
+    if deck.pendingTile == id { deck.pendingTile = nil }
     work?.cancel()
     probe?.cancel()
     pending?.pause()
@@ -145,7 +155,7 @@ struct Video: UIViewRepresentable {
     detach()
     message = text
     _ = recovery.exhaust(clockNow)
-    retryAt = clockNow + Double.random(in: 0...4)
+    retryAt = clockNow + 30 + Double.random(in: 0...4)
   }
   func signal(_ s: Signal) {
     let action = recovery.step(s, at: clockNow)
@@ -174,7 +184,7 @@ struct Video: UIViewRepresentable {
       cancelPending()
       detach()
       message = "Waiting to retry"
-      retryAt = clockNow + Double.random(in: 0...4)
+      retryAt = clockNow + 30 + Double.random(in: 0...4)
     }
   }
   func prepare(_ candidate: Channel, reload: Bool) {
@@ -185,7 +195,7 @@ struct Video: UIViewRepresentable {
     let slot = UUID().uuidString
     let needsBreak =
       reload || (candidate.account == source.account && candidate.limit == 1)
-      || deck.tiles.count >= 4 || deck.pressure
+      || deck.tiles.count >= 4 || deck.pressure || deck.pendingTile != nil
     if needsBreak { detach() }
     guard
       deck.capacity.reserve(slot, account: candidate.account, limit: candidate.limit, now: clockNow)
@@ -193,6 +203,7 @@ struct Video: UIViewRepresentable {
       exhaust("Connection limit reached")
       return
     }
+    if !needsBreak { deck.pendingTile = id }
     pendingSlot = slot
     message = needsBreak && !reload ? "Reconnecting" : "Improving connection"
     work = Task { [weak self] in
@@ -204,6 +215,8 @@ struct Video: UIViewRepresentable {
         {
           url = file
         } else if let server {
+          await priorRelease?.value
+          try Task.checkCancellation()
           let pair = try await server.lease(candidate.id)
           if Task.isCancelled || closing {
             release(pair.1, server)
@@ -233,6 +246,15 @@ struct Video: UIViewRepresentable {
           pending = nil
         }
         try Task.checkCancellation()
+        guard !closing, version == recovery.generation, playing, deck.active, !deck.interrupted
+        else {
+          cancelPending()
+          return
+        }
+        if let until = recovery.deadline, clockNow >= until {
+          exhaust("Recovery timed out")
+          return
+        }
         if !reload
           && (!recovery.validSwitch(clockNow, generation: version)
             || !deck.candidates(event, avoid: source, holding: slot).contains(where: {
@@ -242,6 +264,7 @@ struct Video: UIViewRepresentable {
           cancelPending()
           return
         }
+        if deck.pendingTile == id { deck.pendingTile = nil }
         detach()
         if !reload {
           recovery.begin(candidate.id, clockNow, switching: true)
@@ -308,7 +331,7 @@ struct Video: UIViewRepresentable {
         guard !Task.isCancelled, !closing else { return }
         cancelPending()
         if !reload {
-          deck.failure(candidate)
+          if error as? SourceError != .capacity { deck.failure(candidate) }
           recovery.begin(candidate.id, clockNow, switching: true)
         }
         signal(error as? SourceError == .capacity ? .capacity : .hard)
@@ -349,11 +372,13 @@ struct Video: UIViewRepresentable {
       watch?.cancel()
       return
     }
-    if !playing || !deck.active || !deck.online || clockNow < ignoreUntil {
+    let interrupted = deck.interrupted || !deck.active || clockNow < deck.routeGrace
+    let offline = source.kind != "demo" && deck.waitingForNetwork
+    if !playing || interrupted || offline || clockNow < ignoreUntil {
       probe?.cancel()
-      if recovery.phase == .switching { cancelPending() }
+      if !pendingSlot.isEmpty { cancelPending() }
       if recovery.phase != .exhausted {
-        signal(!playing ? .pause : !deck.active ? .suspend : !deck.online ? .offline : .seek)
+        signal(!playing ? .pause : interrupted ? .suspend : offline ? .offline : .seek)
       }
       return
     }
@@ -361,7 +386,20 @@ struct Video: UIViewRepresentable {
       if clockNow >= retryAt { signal(.unknown) }
       return
     }
+    if recovery.phase == .networkOffline && player.currentItem?.status == .failed
+      && clockNow >= offlineRetry
+    {
+      offlineRetry = clockNow + 10
+      retry(lock: recovery.locked)
+      return
+    }
     guard let item = player.currentItem else {
+      if pendingSlot.isEmpty
+        && [.suspended, .userPaused, .networkOffline, .seeking].contains(recovery.phase)
+      {
+        retry(lock: recovery.locked)
+        return
+      }
       signal(.unknown)
       return
     }
@@ -376,6 +414,7 @@ struct Video: UIViewRepresentable {
     }
     delay = item.currentDate().map { Date().timeIntervalSince($0) }
     if advanced {
+      deck.outage.sample(domain: source.origin, stalled: false, now: clockNow)
       deck.observe(
         source, seconds: clockNow - opened, first: !progressed, log: item.accessLog()?.events.last)
       progressed = true
@@ -403,7 +442,16 @@ struct Video: UIViewRepresentable {
     } else if player.timeControlStatus == .waitingToPlayAtSpecifiedRate
       || item.isPlaybackBufferEmpty || (buffer ?? 9) < 0.25
     {
-      if progressed { deck.stall(source) }
+      if progressed {
+        if recovery.continuous >= 2 {
+          deck.outage.sample(domain: source.origin, stalled: true, now: clockNow)
+        }
+        if deck.waitingForNetwork {
+          signal(.offline)
+          return
+        }
+        deck.stall(source)
+      }
       signal(.waiting)
     } else {
       if player.rate == 0 { player.play() }

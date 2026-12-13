@@ -1,0 +1,9 @@
+# Finding sports and matching events
+
+At launch, automatic discovery retrieves https://iptv-org.github.io/iptv/categories/sports.m3u and opportunistically imports the U.S. guide advertised in that catalog, https://epg.kanya.io/us/guide.xml.gz. The TV uses those two known addresses. The directory refreshes at most hourly while the app is open. Availability is regional. Program times are only as reliable as the schedule. No logo, team name, or category alone establishes coverage.
+
+A guide crosswalk uses the full channel ID, including a feed suffix. An explicit schedule entry binds its own channel. Other eligible feeds need matching trusted event identity or strong evidence from league, two canonical opponents, start time, stage, division and compatible coverage. Probable suggestions require user selection. Explicit confirmation of a probable mapping is scoped to those event records. New guide IDs or time changes require fresh evaluation. Wrong game blocks just the event and feed pair. Quarantine can also be cleared by resetting local preferences.
+
+For a user-produced guide use titles such as “MLB: Oakland vs Seattle • Game 2” and supply the exact competition and session metadata, especially for doubleheaders and races. Missing or incorrect guide information can still misidentify pictures. Unmatched channels stay in Guide. Use the hub to correct XMLTV channel IDs and enter participant aliases, one per line. Keep separate crosswalks for different coverage. A replay is never an automatic live fallback.
+
+The optional TheSportsDB adapter reads v1 eventsday for a configured league with a user key. The documented free limit is 30 calls/minute, and missing results do not establish that a league has no games. Status and duration fields may be missing. No scores are inferred. For display, UTC times convert with the device calendar across DST.

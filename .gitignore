@@ -19,3 +19,7 @@ Remote.xcresult/
 captures/
 apps/tvos/Info.plist
 apps/tvos/*.xcodeproj/
+device/
+screens/
+deliverables/
+release.md

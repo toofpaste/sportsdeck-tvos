@@ -175,3 +175,52 @@ final class RecoveryTests: XCTestCase {
     XCTAssertTrue(catalog.matches(a, now: 100, blocked: [a.id + "/b"], approved: []).isEmpty)
   }
 }
+
+final class BudgetTests: XCTestCase {
+  func testCrossProviderOutage() {
+    var detector = OutageWindow()
+    detector.sample(domain: "one", stalled: true, now: 10)
+    detector.sample(domain: "one", stalled: true, now: 11)
+    XCTAssertFalse(detector.suspended(at: 11))
+    detector.sample(domain: "two", stalled: true, now: 12)
+    XCTAssertTrue(detector.suspended(at: 20))
+    XCTAssertFalse(detector.suspended(at: 26))
+  }
+  func testStartupGraceAndMissingSegment() {
+    var r = Recovery()
+    r.begin("a", 0)
+    XCTAssertEqual(r.step(.waiting, at: 19), .stay)
+    XCTAssertEqual(r.step(.waiting, at: 20), .reload)
+    r.sameSource(20)
+    XCTAssertEqual(r.step(.auth, at: 38), .refresh)
+    r.sameSource(38)
+    XCTAssertEqual(r.deadline, 80)
+    XCTAssertEqual(r.step(.hard, at: 39), .alternate)
+    let old = r.generation
+    r.begin("b", 40, switching: true)
+    XCTAssertFalse(r.validSwitch(41, generation: old))
+    XCTAssertEqual(r.step(.waiting, at: 80), .exhausted)
+  }
+  func testSwitchBudgetWithoutProgress() {
+    var r = Recovery()
+    r.begin("alpha", 0)
+    XCTAssertEqual(r.step(.hard, at: 1), .alternate)
+    r.begin("beta", 2, switching: true)
+    XCTAssertEqual(r.step(.hard, at: 3), .alternate)
+    r.begin("gamma", 4, switching: true)
+    XCTAssertEqual(r.step(.hard, at: 5), .exhausted)
+    XCTAssertEqual(r.step(.waiting, at: 34), .stay)
+    XCTAssertEqual(r.step(.waiting, at: 35), .reload)
+  }
+  func testHealthAndSpoilers() {
+    let good = Health(played: 500, starts: 3, observed: 100)
+    let bad = Health(played: 500, stalled: 90, starts: 3, failures: 3, observed: 100, headroom: 10)
+    XCTAssertGreaterThan(good.score(100, preferred: false), bad.score(100, preferred: true))
+    let unknown = Health(headroom: Double.nan)
+    XCTAssertTrue(unknown.score(120, preferred: false).isFinite)
+    let game = Event.guide(
+      title: "MLB: A beats B 8-1", category: "Baseball", channel: "n", start: 0, end: 100, now: 2)
+    XCTAssertFalse(game.label(true).contains("8-1"))
+    XCTAssertTrue(game.label(false).contains("8-1"))
+  }
+}

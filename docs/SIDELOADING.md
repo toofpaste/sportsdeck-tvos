@@ -1,0 +1,3 @@
+# External re-signing
+
+Select the unsigned device IPA from Releases. Verify SHA256SUMS against the downloaded file before re-signing. Keep the original for comparison. Use an existing tvOS signer and compatible certificate and provisioning profile for your registered Apple TV. The app needs no shared group, iCloud, Top Shelf or push entitlement. Keep signing material local. Re-signing changes the file hash and may change bundle identity or Keychain access. If the new build cannot access existing credentials, remove stale device authorization in the companion, pair again and restore any direct subscriptions. See SETUP.md.

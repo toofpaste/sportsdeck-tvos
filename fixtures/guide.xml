@@ -1,0 +1,6 @@
+<tv>
+  <channel id="north"><display-name>North Sports</display-name></channel>
+  <channel id="coast"><display-name>Coast Sports</display-name></channel>
+  <programme channel="north" start="20261212120000 -0800" stop="20261212150000 -0800"><title>MLB: Portland vs Monterey • Game 1</title></programme>
+  <programme channel="coast" start="20261212120000 -0800" stop="20261212150000 -0800"><title>MLB: Portland vs Monterey • Game 1</title></programme>
+</tv>

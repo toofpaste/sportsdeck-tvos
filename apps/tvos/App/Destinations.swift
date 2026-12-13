@@ -194,6 +194,7 @@ struct Settings: View {
   @State var address = ""
   @State var code = ""
   @State var diagnostic = ""
+  @State private var browser = false
   var body: some View {
     HStack(alignment: .top) {
       Form {
@@ -275,6 +276,11 @@ struct Settings: View {
             deck.profile.patience.total = n == 30 ? 12 : n + 2
           }
           Button("Patient defaults") { deck.profile.patience = Patience() }
+        }
+        Section("Experimental") {
+          Button("Open a video page") { browser = true }.sheet(isPresented: $browser) {
+            ExperimentalBrowser()
+          }
         }
         Section("Diagnostics") {
           Text(

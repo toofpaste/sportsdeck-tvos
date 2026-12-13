@@ -1,0 +1,3 @@
+# SportsDeck maintenance
+
+Keep event eligibility and recovery in Sources/Deck. The hub supplies source facts and owns server leases. Only the tile coordinator changes its player, and only AudioFocusManager changes the audible tile. Preserve isolated-stall tests and the event quarantine when changing playback. Exercise swift test and the frozen Python suite, validate workflow syntax and inspect a fresh device IPA before shipping. Never commit imported data, access keys, TV pairings or signing material. Use fixtures only in automation. Keep the default app free of entitlement-dependent services and update the integration matrix when hardware or provider evidence changes.

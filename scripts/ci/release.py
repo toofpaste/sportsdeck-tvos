@@ -1,6 +1,7 @@
 """Publish an already tested pair of run artifacts. All GH inputs are argv values."""
 
 from pathlib import Path
+import time, urllib.request, urllib.parse
 import subprocess, hashlib, json, os, sys, re, shutil, tempfile
 
 
@@ -146,28 +147,29 @@ This is a development build. Physical playback, signing and third-party servers 
 
     release = locate()
     if not release:
-        flags = ["--verify-tag"] if ref.startswith("refs/tags/") else []
-        if preview:
-            flags.extend(["--prerelease", "--latest=false"])
-        command(
-            "gh",
-            "release",
-            "create",
-            tag,
-            "--repo",
-            repo,
-            "--target",
-            sha,
-            "--draft",
-            "--title",
-            "SportsDeck " + tag,
-            "--notes-file",
-            notes,
-            *flags,
+        # Use the server's returned draft ID. The list endpoint can lag a write.
+        release = api(
+            "releases",
+            "-X",
+            "POST",
+            "-f",
+            "tag_name=" + tag,
+            "-f",
+            "target_commitish=" + sha,
+            "-f",
+            "name=SportsDeck " + tag,
+            "-F",
+            "body=@" + str(notes),
+            "-F",
+            "draft=true",
+            "-F",
+            "prerelease=" + str(preview).lower(),
         )
-        release = locate()
     check(
-        release and stamp in release["body"] and release["target_commitish"] == sha,
+        release
+        and release["tag_name"] == tag
+        and stamp in release["body"]
+        and release["target_commitish"] == sha,
         "Release identity mismatch",
     )
     check(release["prerelease"] == preview, "Incorrect release type")
@@ -206,8 +208,39 @@ This is a development build. Physical playback, signing and third-party servers 
         missing = [p for n, p in expected.items() if not (folder / n).exists()]
         if missing:
             check(release["draft"], "Published release incomplete")
-            command("gh", "release", "upload", tag, *missing, "--repo", repo)
-        release = api(f"releases/{rid}")
+            for asset in missing:
+                dest = (
+                    f"https://uploads.github.com/repos/{repo}/releases/{rid}/assets?"
+                    + urllib.parse.urlencode({"name": asset.name})
+                )
+                req = urllib.request.Request(
+                    dest,
+                    data=asset.read_bytes(),
+                    method="POST",
+                    headers={
+                        "Content-Type": "application/octet-stream",
+                        "Authorization": "Bearer " + env["GH_TOKEN"],
+                        "Accept": "application/vnd.github+json",
+                    },
+                )
+                with urllib.request.urlopen(req, timeout=90) as response:
+                    metadata = json.load(response)
+                    check(
+                        metadata["state"] == "uploaded"
+                        and metadata["name"] == asset.name,
+                        "Asset upload failed",
+                    )
+        for delay in (1, 2, 4, 8):
+            time.sleep(delay)
+            release = api(f"releases/{rid}")
+            if len(release["assets"]) >= len(expected):
+                break
+        check(
+            release["tag_name"] == tag
+            and release["target_commitish"] == sha
+            and stamp in release["body"],
+            "Draft changed",
+        )
         check(
             set(expected) == {a["name"] for a in release["assets"]},
             "Asset set mismatch",
@@ -231,7 +264,16 @@ This is a development build. Physical playback, signing and third-party servers 
             "-f",
             "make_latest=" + str(not preview).lower(),
         )
-    check(not release["draft"] and verify_tag(), "Published tag verification failed")
+    check(not release["draft"], "Release still in draft")
+    for delay in (1, 2, 4, 8):
+        try:
+            if verify_tag():
+                break
+        except subprocess.CalledProcessError:
+            pass
+        time.sleep(delay)
+    else:
+        raise RuntimeError("Published tag verification failed")
     with open(env["GITHUB_STEP_SUMMARY"], "a") as log:
         print(
             f"## SportsDeck • unsigned for external re-signing\n[Repository]({url}) | [Run]({url}/actions/runs/{run}) | [Release]({release['html_url']})\n",

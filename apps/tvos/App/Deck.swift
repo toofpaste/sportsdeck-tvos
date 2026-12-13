@@ -28,6 +28,11 @@ import SwiftUI
   @Published var discoveryState = ""
   let automatic = PublicSports()
   var health: [String: Health] = [:], circuits = [String: Circuit](), capacity = Capacity()
+  var outage = OutageWindow()
+  var pendingTile: UUID?
+  var interrupted = false
+  var routeGrace = 0.0
+  var waitingForNetwork: Bool { !online || outage.suspended(at: clockNow) }
   let audio = AudioFocusManager(), network = NWPathMonitor()
   var refreshID = UUID(), revision = -1
   private var notified = Set<String>()
@@ -234,7 +239,7 @@ import SwiftUI
   }
   func stall(_ c: Channel) { health[c.id, default: Health()].stalled += 1 }
   func failure(_ c: Channel) {
-    guard online, !pressure else { return }
+    guard !waitingForNetwork, !pressure else { return }
     circuits[c.id, default: Circuit()].fail(clockNow)
     health[c.id, default: Health()].failures += 1
     log("Source \(key(c.id).prefix(5)) • cooldown")

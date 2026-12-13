@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreImage.CIFilterBuiltins
 import SwiftUI
 
@@ -13,6 +14,20 @@ extension Color {
     WindowGroup {
       MainView().environmentObject(deck).preferredColorScheme(.dark).tint(.sea)
         .task { await deck.maintain() }
+        .onReceive(
+          NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+        ) { _ in
+          deck.routeGrace = clockNow + 2
+        }
+        .onReceive(
+          NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
+        ) { note in
+          guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+          deck.interrupted = raw == AVAudioSession.InterruptionType.began.rawValue
+          if !deck.interrupted && deck.active {
+            for t in deck.tiles where t.playing { t.player.play() }
+          }
+        }
         .onChange(of: scene) { _, phase in
           deck.active = phase == .active
           for t in deck.tiles {

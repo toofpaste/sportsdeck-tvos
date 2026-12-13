@@ -1,3 +1,11 @@
 SportsDeck 0.1.0
 Original SwiftUI app with Apple system frameworks and system zlib. No AerioTV, MPVKit, or other third-party application code bundled.
 Synthetic video test patterns generated with FFmpeg. DejaVu Sans Bold used to render test labels.
+
+SportsDeck fetches public iptv-org metadata (Unlicense) and available external
+guide records at runtime. Stations retain rights to their programming. The hub
+uses Python packages installed from the hash-pinned services/hub/uv.lock.
+Optional upstream servers, yt-dlp and pyatv run separately. Their licenses and
+project links are recorded in upstreams.lock.json. Dependencies are installed
+from their own distributions, which include applicable license material.
+The SportsDeck stadium is original procedural artwork in scripts/stadium.mjs.

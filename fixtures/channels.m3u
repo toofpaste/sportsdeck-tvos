@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="north" group-title="MLB",North Sports (synthetic)
+https://north.example.invalid/field.m3u8
+#EXTINF:-1 tvg-id="coast" group-title="MLB",Coast Sports (synthetic)
+https://coast.example.invalid/second.m3u8

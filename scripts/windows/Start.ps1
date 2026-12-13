@@ -9,6 +9,6 @@ New-Item -ItemType Directory -Force -Path $store | Out-Null
 $userSid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 & icacls $store /inheritance:r /grant:r "*$($userSid):(OI)(CI)F" | Out-Null
 if ($LASTEXITCODE) {throw 'Cannot secure SportsDeck storage'}
-$proc=Start-Process -NoNewWindow -PassThru -FilePath $python -ArgumentList @('hub.py','--host',$Address,'--port',$Port) -WorkingDirectory "$root\services\hub" 
+$proc=Start-Process -NoNewWindow -PassThru -FilePath $python -ArgumentList @('hub.py','--host',$Address,'--port',$Port) -WorkingDirectory "$root\services\hub"
 Set-Content -Path "$root\.tools\hub.pid" -Value $proc.Id
 Wait-Process -Id $proc.Id

@@ -12,7 +12,7 @@
 | TheSportsDB | Optional user-keyed v1 eventsday by league for today and tomorrow UTC | Free tier documents 30 requests per minute. Results may be incomplete. No live score feed, delayed scores, or authoritative end times. |
 | Web and add-ons | Optional yt-dlp metadata worker, HTTP sports catalogs and single playable URLs, local relay | External sites untested. Restricted to supported public pages and compatible streams. No arbitrary add-on execution, login cookies, torrents, DRM or local files. |
 | pyatv | Optional Companion protocol pairing, app list, launch and remote commands | Needs actual TV on LAN. Untested on hardware. |
-| Browser | Companion send-to-TV path | No verified private WebKit runtime or Orbrisa reuse grant. No bundled on-TV web browser. |
+| Browser | Companion send-to-TV path | Experimental original browser checks private WebKit at runtime and hands off direct HTTPS video. Physical availability unverified. No Orbrisa code used. |
 | Signing | Unsigned device build for re-signing | No signing material supplied. No pre-signed mode. |
 
 Recovery and matching limits are described in the repository. This development build has no cloud sync, background TV recorder, push reminders or visual verification of event identity. It does not guarantee access to premium broadcasts.
