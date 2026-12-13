@@ -9,15 +9,21 @@ const home = "https://toofpaste.github.io";
 const site = "https://embedse.com";
 function viewer({origin = site, route = "game/2", nested = false} = {}) {
   const callbacks = new Map();
-  const provider = {};
+  const provider = {postMessage(data, target) {
+    assert.equal(target, site);
+    callbacks.get(provider)?.({origin: home, source: top, data});
+  }};
   const top = {};
   const frame = {contentWindow: provider, src: site + "/m/" + route};
   const page = {querySelector: () => frame, title: "SportsDeck • server"};
-  const player = {body: {innerText: ""}, querySelectorAll: () => []};
+  const handlers = {};
+  const player = {body: {innerText: ""}, querySelectorAll: () => [],
+    addEventListener: (name,cb) => handlers[name] = cb};
   const reports = [];
   let tick;
   function install(win, location, document, parent) {
-    vm.runInNewContext(code, {
+    vm.runInNewContext(code + "\nconnectTVPlayer(false);", {
+      setTimeout: cb => { handlers.settle = cb; }, clearTimeout: () => {},
       window: win, location, document, top, parent,
       addEventListener: (_, cb) => callbacks.set(win, cb),
       setInterval: cb => { tick = cb; return 1; },
@@ -27,11 +33,11 @@ function viewer({origin = site, route = "game/2", nested = false} = {}) {
   install(top, {origin: home, pathname: "/sportsdeck-tvos/", hash: "#game/2"}, page, top);
   top.postMessage = (data, target) => {
     assert.equal(target, home);
-    reports.push(data);
+    if (data === "sportsdeck-video-format") reports.push(data);
     callbacks.get(top)({origin, source: provider, data});
   };
   install(provider, {origin, pathname: "/m/" + route}, player, nested ? {} : top);
-  return {page, player, frame, reports, tick: () => tick?.(), send: callbacks.get(top),
+  return {page, player, frame, handlers, reports, tick: () => tick?.(), send: callbacks.get(top),
     toggle: callbacks.get(provider), top};
 }
 
@@ -94,7 +100,7 @@ test("Only a persistent unsupported media source triggers recovery", () => {
 test("Play/pause still responds only to the parent on the app origin", () => {
   const v = viewer();
   let count = 0;
-  v.player.querySelector = () => ({paused: false, pause: () => count++});
+  v.player.querySelectorAll = () => [{paused: false, pause: () => count++}];
   v.toggle({origin: home, source: {}, data: "deck-toggle"});
   v.toggle({origin: site, source: v.top, data: "deck-toggle"});
   assert.equal(count, 0);

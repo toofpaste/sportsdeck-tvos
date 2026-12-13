@@ -115,7 +115,7 @@ static void ConfigureTVMedia(id<MatchConfig> config) {
     } @catch (NSException *exception) {}
 }
 
-UIView *MatchViewCreate(NSURL *url, BOOL mobile) {
+UIView *MatchViewCreate(NSURL *url, BOOL mobile, BOOL muted) {
 #else
 UIView *MatchViewCreate(NSURL *url) {
 #endif
@@ -149,7 +149,9 @@ UIView *MatchViewCreate(NSURL *url) {
 #if TARGET_OS_TV
         ConfigureTVMedia(config);
         NSURL *scriptURL = [NSBundle.mainBundle URLForResource:@"MatchTV" withExtension:@"js"];
-        NSString *js = scriptURL ? [NSString stringWithContentsOfURL:scriptURL encoding:NSUTF8StringEncoding error:nil] : nil;
+        NSString *controls = scriptURL ? [NSString stringWithContentsOfURL:scriptURL encoding:NSUTF8StringEncoding error:nil] : nil;
+        NSString *js = controls.length ? [NSString stringWithFormat:
+            @"(() => {\n%@\nconnectTVPlayer(%@);})();", controls, muted ? @"true" : @"false"] : nil;
         NSURL *nativeURL = [NSBundle.mainBundle URLForResource:@"NativeHLS" withExtension:@"js"];
         NSString *adapter = nativeURL ? [NSString stringWithContentsOfURL:nativeURL encoding:NSUTF8StringEncoding error:nil] : nil;
         if (!mobile && adapter.length) {
@@ -171,6 +173,14 @@ UIView *MatchViewCreate(NSURL *url) {
         surface.web.navigationDelegate = surface;
         [surface addSubview:surface.web];
 #if TARGET_OS_TV
+        // Keep focus on the native remote controls and let video reach the TV edges.
+        surface.web.userInteractionEnabled = NO;
+        surface.web.accessibilityElementsHidden = YES;
+        if ([surface.web respondsToSelector:@selector(scrollView)]) {
+            UIScrollView *scroll = [surface.web valueForKey:@"scrollView"];
+            scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+            scroll.scrollEnabled = NO;
+        }
         // Ask for the mobile WebKit layout only in this dedicated player. Never
         // change the user agent of the system, API calls or the general browser.
         if (mobile && [surface.web respondsToSelector:@selector(setCustomUserAgent:)]) {
@@ -183,15 +193,19 @@ UIView *MatchViewCreate(NSURL *url) {
 #ifdef DECK_DEMO_PORT
             NSString *html = [NSString stringWithFormat:
                 @"<!doctype html><title>SportsDeck • preparing</title>"
-                "<video muted playsinline style='width:100vw;height:100vh'></video><script>"
+                "<style>body{margin:0;background:black}video{width:50vw;height:50vh}</style>"
+                "<video muted loop playsinline></video><script>"
                 "const src='http://127.0.0.1:%d/demo.m3u8';"
                 "window.Hls=class {static isSupported(){return false} static Events={MANIFEST_PARSED:'ready',ERROR:'failed'}};"
                 "(%@)(url=>url.href===src);"
                 "const v=document.querySelector('video');"
+                "let sound='waiting';"
+                "%@\nconst remote=connectTVMedia(s=>sound=s==='deck-sound'?'sound':'muted',false);"
+                "window.deckTV=cmd=>cmd==='status'?sound:remote(cmd);"
                 "v.ontimeupdate=()=>{if(v.videoWidth===160 && v.currentTime>0.25)document.title='SportsDeck • decoded'};"
                 "v.onerror=()=>document.title='SportsDeck • error-'+v.error.code;"
                 "const h=new Hls();h.on('ready',()=>v.play().catch(()=>document.title='SportsDeck • blocked'));"
-                "h.loadSource(src);h.attachMedia(v);</script>", DECK_DEMO_PORT, adapter];
+                "h.loadSource(src);h.attachMedia(v);</script>", DECK_DEMO_PORT, adapter, controls];
 #else
             NSString *html = @"<!doctype html><title>SportsDeck • nofixture</title>";
 #endif
@@ -220,6 +234,34 @@ NSString *MatchViewStatus(UIView *view) {
     } @catch (NSException *exception) { return @"unavailable"; }
 }
 
+#if TARGET_OS_TV
+static void TVCommand(UIView *view, NSString *script) {
+    @try {
+        [((MatchSurface *)view).web evaluateJavaScript:script completionHandler:nil];
+    } @catch (NSException *exception) {}
+}
+
+void MatchViewSetMuted(UIView *view, BOOL muted) {
+    TVCommand(view, muted ? @"window.deckTV?.('deck-mute')" : @"window.deckTV?.('deck-unmute')");
+}
+
+void MatchViewSetFullscreen(UIView *view, BOOL fullscreen) {
+    TVCommand(view, fullscreen ? @"window.deckTV?.('deck-full')" : @"window.deckTV?.('deck-inline')");
+}
+
+void MatchViewReadSound(UIView *view, void (^reply)(NSString *state)) {
+    @try {
+        [((MatchSurface *)view).web evaluateJavaScript:@"window.deckTV?.('status')"
+            completionHandler:^(id value, NSError *error) {
+                if ([value isEqual:@"muted"] || [value isEqual:@"sound"]) reply(value);
+            }];
+    } @catch (NSException *exception) {}
+}
+
+void MatchViewToggle(UIView *view) {
+    TVCommand(view, @"window.deckTV?.('deck-toggle')");
+}
+#else
 void MatchViewToggle(UIView *view) {
     @try {
         [((MatchSurface *)view).web evaluateJavaScript:
@@ -227,6 +269,8 @@ void MatchViewToggle(UIView *view) {
             completionHandler:nil];
     } @catch (NSException *exception) {}
 }
+
+#endif
 
 void MatchViewClose(UIView *view) {
     @try {

@@ -59,6 +59,13 @@ private struct MatchPlayer: View {
   @State private var loading = false
   @State private var previousAudio: UUID?
   @State private var controls = true
+  #if os(tvOS)
+    @Namespace private var playerFocus
+    @State private var wantsMute = false
+    @State private var observedMute: Bool?
+    @State private var soundRequest = UUID()
+    private var muted: Bool { observedMute ?? wantsMute }
+  #endif
   private var current: WebMatch { latest ?? match }
   private var link: URL? { current.page(selected) }
 
@@ -67,48 +74,55 @@ private struct MatchPlayer: View {
       Color.black.ignoresSafeArea()
       if let surface {
         MatchCanvas(view: surface).id(ObjectIdentifier(surface))
+          #if os(tvOS)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+          #endif
       } else if formatFailure {
         recovery
       } else {
         Text(message).multilineTextAlignment(.center).padding()
       }
-      VStack {
+      #if os(tvOS)
         if controls {
-          HStack {
-            Button("Back") { dismiss() }
-            Text(match.event.label(deck.profile.spoilers)).lineLimit(1)
-              .font(.headline).minimumScaleFactor(0.75).frame(
-                maxWidth: .infinity, alignment: .leading)
-            #if os(tvOS)
-              if !formatFailure {
-                Button(action: toggleVideo) { Image(systemName: "playpause.fill") }
-                  .accessibilityLabel("Play / Pause")
+          remoteBar
+        } else {
+          Button {
+            controls = true
+          } label: {
+            Color.clear.contentShape(Rectangle())
+          }
+          .buttonStyle(ScreenButtonStyle())
+          .accessibilityLabel("Show controls")
+          .onMoveCommand { _ in controls = true }
+        }
+      #else
+        VStack {
+          if controls {
+            HStack {
+              Button("Back") { dismiss() }
+              Text(match.event.label(deck.profile.spoilers)).lineLimit(1)
+                .font(.headline).minimumScaleFactor(0.75).frame(
+                  maxWidth: .infinity, alignment: .leading)
+              Button("Servers") { choosing = true }
+              Button("Retry") {
+                choose(selected)
               }
-            #endif
-            Button("Servers") { choosing = true }
-            Button("Retry") {
-              choose(selected)
-            }
-            #if os(tvOS)
-              Button("Player") { showModes = true }
-              Button("Open on phone") { handoff = true }
-            #else
               if let link { Link("Open in browser", destination: link) }
-            #endif
+            }
+            .padding(.horizontal).padding(.vertical, 6).background(.black.opacity(0.76))
           }
-          .padding(.horizontal).padding(.vertical, 6).background(.black.opacity(0.76))
-        }
-        Spacer()
-        if controls && surface != nil {
-          HStack {
-            Text(selected?.name ?? "Automatic").bold().foregroundStyle(Color.sea)
-            Text(message).lineLimit(2)
+          Spacer()
+          if controls && surface != nil {
+            HStack {
+              Text(selected?.name ?? "Automatic").bold().foregroundStyle(Color.sea)
+              Text(message).lineLimit(2)
+            }
+            .font(.caption).padding(10).background(.black.opacity(0.88), in: Capsule())
+            .allowsHitTesting(false)
           }
-          .font(.caption).padding(10).background(.black.opacity(0.88), in: Capsule())
-          .allowsHitTesting(false)
         }
-      }
-      #if os(iOS)
         if !controls {
           VStack {
             HStack {
@@ -127,7 +141,9 @@ private struct MatchPlayer: View {
     #if os(tvOS)
       .onPlayPauseCommand { toggleVideo() }
       .onExitCommand { if controls { dismiss() } else { controls = true } }
-      .onMoveCommand { _ in if !controls { controls = true } }
+      .onChange(of: controls) { _, visible in
+        if let surface { MatchViewSetFullscreen(surface, !visible) }
+      }
       .sheet(isPresented: $showModes) {
         VStack(spacing: 24) {
           Text("Player options").font(.title2.bold())
@@ -178,6 +194,88 @@ private struct MatchPlayer: View {
     .task(id: revision) { await play() }
   }
 
+  #if os(tvOS)
+    // A plain full-screen focus target keeps Select, arrows and Back available
+    // without putting a tvOS focus ring over the picture.
+    private struct ScreenButtonStyle: ButtonStyle {
+      func makeBody(configuration: Configuration) -> some View { configuration.label }
+    }
+
+    private var remoteBar: some View {
+      VStack(spacing: 0) {
+        if !formatFailure { Spacer() }
+        VStack(alignment: .leading, spacing: 24) {
+          if !formatFailure {
+            HStack {
+              Text(match.event.label(deck.profile.spoilers)).font(.headline).lineLimit(1)
+              Spacer()
+              Text(selected?.name ?? "Automatic").bold().foregroundStyle(Color.sea)
+              if surface != nil {
+                Text(message).lineLimit(1)
+              }
+            }.font(.caption)
+          }
+          HStack(spacing: 28) {
+            Button {
+              dismiss()
+            } label: {
+              Image(systemName: "chevron.backward")
+            }
+            .accessibilityLabel("Back")
+            if !formatFailure {
+              Button(action: toggleVideo) { Image(systemName: "playpause.fill") }
+                .accessibilityLabel("Play / Pause")
+              Button(action: toggleSound) {
+                Label(
+                  muted ? "Unmute" : "Mute",
+                  systemImage: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+              }
+              .accessibilityIdentifier("web-sound")
+              .accessibilityLabel(muted ? "Unmute" : "Mute")
+              .accessibilityValue(observedMute.map { $0 ? "Muted" : "Sound on" } ?? "Waiting")
+              .prefersDefaultFocus(true, in: playerFocus)
+              Button {
+                controls = false
+              } label: {
+                Label("Fullscreen", systemImage: "arrow.up.left.and.arrow.down.right")
+              }.accessibilityLabel("Fullscreen")
+            }
+            Button("Servers") { choosing = true }
+            Button("Retry") { choose(selected) }
+            Button("Player") { showModes = true }
+            Button {
+              handoff = true
+            } label: {
+              Image(systemName: "qrcode")
+            }
+            .accessibilityLabel("Open on phone")
+          }
+          .labelStyle(.titleAndIcon)
+          .frame(maxWidth: .infinity)
+          .focusScope(playerFocus)
+        }
+        .padding(.horizontal, 32).padding(.vertical, 24)
+        .background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 32))
+        if formatFailure { Spacer() }
+      }
+    }
+
+    private func toggleSound() {
+      wantsMute = !muted
+      soundRequest = UUID()
+      observedMute = nil
+      if let surface { MatchViewSetMuted(surface, wantsMute) }
+    }
+
+    private func readSound(_ web: UIView) {
+      let request = soundRequest
+      MatchViewReadSound(web) { result in
+        guard surface === web, request == soundRequest else { return }
+        observedMute = result == "muted"
+      }
+    }
+  #endif
+
   private var recovery: some View {
     HStack(spacing: 76) {
       VStack(alignment: .leading, spacing: 28) {
@@ -224,7 +322,6 @@ private struct MatchPlayer: View {
   }
 
   private func toggleVideo() {
-    controls = true
     if let surface { MatchViewToggle(surface) }
   }
   private func choose(_ server: MatchServer?) {
@@ -291,7 +388,8 @@ private struct MatchPlayer: View {
       return
     }
     #if os(tvOS)
-      let created = MatchViewCreate(link, attempt.mode == .mobile)
+      observedMute = nil
+      let created = MatchViewCreate(link, attempt.mode == .mobile, wantsMute)
     #else
       let created = MatchViewCreate(link)
     #endif
@@ -309,14 +407,19 @@ private struct MatchPlayer: View {
       let state = MatchViewStatus(web)
       #if os(tvOS)
         let flags = MatchViewCapabilities(web)
-        if !flags.isEmpty && flags != capabilities { capabilities = flags }
+        if !flags.isEmpty && flags != capabilities {
+          capabilities = flags
+          if !controls { MatchViewSetFullscreen(web, true) }
+          if wantsMute { MatchViewSetMuted(web, true) }
+        }
+        if controls || observedMute == nil { readSound(web) }
       #endif
       #if DEBUG && os(tvOS)
         if deck.testing {
           if hlsTest {
             if state == "decoded" || state == "nofixture" || elapsed >= 18 {
               message = "HLS test " + state
-              return
+              if state != "decoded" { return }
             }
           } else if !flags.isEmpty || elapsed >= 12 {
             message = "WebKit probe " + (flags.isEmpty ? state : flags)
@@ -333,7 +436,13 @@ private struct MatchPlayer: View {
         message = "Playing"
         if !attempt.started {
           _ = attempt.observe(state)
-          controls = false
+          #if os(tvOS)
+            if !choosing && !showModes && !handoff && (observedMute != true || wantsMute) {
+              controls = false
+            }
+          #else
+            controls = false
+          #endif
         }
       case "unavailable", "ended":
         controls = true
@@ -342,7 +451,6 @@ private struct MatchPlayer: View {
         message = "Waiting for video • Press play if needed"
       default:
         if !attempt.started && elapsed >= 17 {
-          controls = true
           message = "Video not confirmed. Press Play or switch modes in Player."
         }
       }

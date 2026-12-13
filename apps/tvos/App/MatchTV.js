@@ -1,5 +1,5 @@
-// Runs in the dedicated tvOS player only. Never send a URL or page text across frames.
-(() => {
+// Only the current game frame receives commands. Only fixed state names come back.
+function connectTVPlayer(startMuted) {
   "use strict";
   const host = "https://toofpaste.github.io";
   const provider = "https://embedse.com";
@@ -8,27 +8,51 @@
     if (location.origin !== host || location.pathname !== "/sportsdeck-tvos/") return;
     const route = location.hash.slice(1);
     if (!/^[A-Za-z0-9_-]{1,80}(?:\/[1-9]\d{0,2})?$/.test(route)) return;
-    addEventListener("message", event => {
-      if (event.origin !== provider || event.data !== failure) return;
+    let muted = startMuted;
+    let full = false;
+    let sound = "waiting";
+    function target() {
       const frame = document.querySelector("#surface iframe");
-      if (!frame || frame.contentWindow !== event.source || frame.src !== provider + "/m/" + route) return;
-      // A late error or a background preload cannot interrupt confirmed playback.
-      if (document.title !== "SportsDeck • playing") document.title = "SportsDeck • format";
+      return frame?.src === provider + "/m/" + route ? frame.contentWindow : null;
+    }
+    window.deckTV = command => {
+      switch (command) {
+        case "deck-mute": case "deck-unmute":
+          muted = command === "deck-mute";
+          sound = "waiting";
+          break;
+        case "deck-full": case "deck-inline":
+          full = command === "deck-full";
+          break;
+        case "deck-toggle": break;
+        case "status": return sound;
+        default: return;
+      }
+      target()?.postMessage(command, provider);
+    };
+    addEventListener("message", event => {
+      if (event.origin !== provider || !event.source || event.source !== target()) return;
+      switch (event.data) {
+        case "deck-ready":
+          window.deckTV(muted ? "deck-mute" : "deck-unmute");
+          window.deckTV(full ? "deck-full" : "deck-inline");
+          break;
+        case "deck-muted": sound = "muted"; break;
+        case "deck-sound": sound = "sound"; break;
+        case failure:
+          if (document.title !== "SportsDeck • playing") document.title = "SportsDeck • format";
+          break;
+      }
     });
     return;
   }
   if (location.origin !== provider || parent !== top || !location.pathname.startsWith("/m/")) return;
 
+  const control = connectTVMedia(value => parent.postMessage(value, host), startMuted);
   addEventListener("message", event => {
-    if (event.source !== parent || event.origin !== host || event.data !== "deck-toggle") return;
-    const video = document.querySelector("video");
-    if (video) {
-      if (video.paused) video.play().catch(() => {});
-      else video.pause();
-    } else {
-      document.querySelector('button[aria-label="Play"]')?.click();
-    }
+    if (event.source === parent && event.origin === host) control(event.data);
   });
+  parent.postMessage("deck-ready", host);
 
   // Some players render an error instead of emitting an unavailable event.
   // Confirm visible text twice so we ignore markup, hidden text and transient errors.
@@ -49,4 +73,100 @@
       parent.postMessage(failure, host);
     }
   }, 750);
-})();
+}
+
+// Works for the provider's video and for the native HLS adapter. Never replace
+// or reparent a playing element. tvOS has no reliable DOM fullscreen gesture.
+function connectTVMedia(report, startMuted) {
+  "use strict";
+  let muted = startMuted;
+  let full = false;
+  let active;
+  let restore;
+  let settle;
+  const fill = {
+    position: "fixed", inset: "0", width: "100vw", height: "100vh",
+    "max-width": "none", "max-height": "none", "object-fit": "contain",
+    transform: "none", margin: "0", "z-index": "2147483647", background: "black"
+  };
+
+  function size(video) {
+    if (restore && (!full || active !== video)) {
+      restore();
+      restore = null;
+    }
+    active = video;
+    if (!full || !video || restore) return;
+    const style = video.style;
+    const before = Object.keys(fill).map(name => [name, style.getPropertyValue(name),
+      style.getPropertyPriority(name)]);
+    restore = () => {
+      for (const entry of before) style.setProperty(...entry);
+    };
+    for (const [name, value] of Object.entries(fill)) style.setProperty(name, value, "important");
+  }
+
+  function current() {
+    const videos = Array.from(document.querySelectorAll("video"));
+    return videos.find(v => !v.paused && !v.ended && v.videoWidth > 0) ||
+      (videos.includes(active) ? active : videos[0]);
+  }
+
+  function state(video) {
+    report(video.muted || video.volume === 0 ? "deck-muted" : "deck-sound");
+  }
+
+  function sound(video) {
+    if (!video) return;
+    // Wait for playback before lifting an autoplay mute. Some players set it
+    // again on startup. Never resume a video that the viewer paused.
+    const running = !video.paused && !video.ended;
+    if (video.muted !== muted) video.muted = muted;
+    if (!muted && video.volume === 0) {
+      try { video.volume = 1; } catch { /* Hardware volume on some TVs. */ }
+    }
+    if (running && video.paused && !video.ended) video.play().catch(() => state(video));
+    state(video);
+  }
+
+  document.addEventListener("playing", event => {
+    const video = current();
+    if (!video || event.target !== video) return;
+    size(video);
+    sound(video);
+    clearTimeout(settle);
+    settle = setTimeout(() => {
+      if (current() === video && !video.paused) sound(video);
+    }, 450);
+  }, true);
+  document.addEventListener("volumechange", event => {
+    if (event.target === current()) state(event.target);
+  }, true);
+  document.addEventListener("loadedmetadata", event => {
+    if (event.target !== current()) return;
+    size(event.target);
+    if (muted) sound(event.target);
+  }, true);
+
+  return command => {
+    const video = current();
+    switch (command) {
+      case "deck-mute": case "deck-unmute":
+        muted = command === "deck-mute";
+        sound(video);
+        break;
+      case "deck-full": case "deck-inline":
+        full = command === "deck-full";
+        size(video);
+        break;
+      case "deck-toggle":
+        if (video) {
+          if (video.paused) video.play().catch(() => {});
+          else video.pause();
+        } else {
+          document.querySelector('button[aria-label="Play"]')?.click();
+        }
+        break;
+    }
+  };
+}

@@ -75,8 +75,7 @@ extension RemoteTests {
     remote.press(.select)
     let servers = app.buttons["Servers"]
     XCTAssertTrue(servers.waitForExistence(timeout: 9))
-    if !servers.hasFocus { remote.press(.right) }
-    if !servers.hasFocus { remote.press(.right) }
+    for _ in 0..<4 where !servers.hasFocus { remote.press(.right) }
     XCTAssertTrue(servers.hasFocus)
     remote.press(.select)
     XCTAssertTrue(app.buttons["Automatic server selection"].waitForExistence(timeout: 6))
@@ -161,9 +160,47 @@ extension RemoteTests {
       throw XCTSkip("Needs the loopback fixture in scripts/ci/build-tvos.sh and tvOS WebKit")
     }
     XCTAssertEqual(result.label, "HLS test decoded")
-    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-    shot.name = "Native-HLS"
-    shot.lifetime = .keepAlways
-    add(shot)
+    let audio = app.buttons["web-sound"]
+    func checkAudio(_ value: String) {
+      let status = app.buttons.matching(
+        NSPredicate(format: "identifier == 'web-sound' AND value == %@", value)
+      ).firstMatch
+      XCTAssertTrue(status.waitForExistence(timeout: 8), app.debugDescription)
+    }
+    func capture(_ name: String) {
+      let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+      shot.name = name
+      shot.lifetime = .keepAlways
+      add(shot)
+    }
+    // Wait for the HTMLVideoElement to report the new state, not just the tap.
+    checkAudio("Sound on")
+    for _ in 0..<2 where !audio.hasFocus { remote.press(.right) }
+    XCTAssertTrue(audio.hasFocus, app.debugDescription)
+    remote.press(.select)
+    checkAudio("Muted")
+    capture("Muted")
+    remote.press(.select)
+    checkAudio("Sound on")
+    remote.press(.right)
+    let expand = app.buttons["Fullscreen"]
+    XCTAssertTrue(expand.hasFocus)
+    capture("TV-controls")
+    remote.press(.select)
+    let reveal = app.buttons["Show controls"]
+    XCTAssertTrue(reveal.waitForExistence(timeout: 6), app.debugDescription)
+    XCTAssertFalse(audio.exists)
+    capture("Native-HLS")
+    remote.press(.select)
+    XCTAssertTrue(audio.waitForExistence(timeout: 6), app.debugDescription)
+    checkAudio("Sound on")
+    for _ in 0..<3 where !expand.hasFocus { remote.press(.right) }
+    XCTAssertTrue(expand.hasFocus)
+    remote.press(.select)
+    XCTAssertTrue(reveal.waitForExistence(timeout: 6))
+    remote.press(.menu)
+    XCTAssertTrue(audio.waitForExistence(timeout: 6))
+    remote.press(.menu)
+    XCTAssertTrue(watch.waitForExistence(timeout: 6))
   }
 }

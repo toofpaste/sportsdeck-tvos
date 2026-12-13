@@ -12,7 +12,7 @@ playlist = b"""#EXTM3U
 demo.ts
 #EXT-X-ENDLIST
 """
-# Four seconds of the ffmpeg testsrc pattern, H.264 baseline with no audio.
+# Four seconds of the ffmpeg testsrc pattern, H.264 baseline with a quiet AAC test tone.
 video = Path("fixtures/webkit.mpegts").read_bytes()
 
 
