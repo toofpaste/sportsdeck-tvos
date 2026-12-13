@@ -249,7 +249,7 @@ extension Catalog {
     var stations = [Channel]()
     var affiliates = [Channel]()
     for c in channels
-    where !["recording", "demo", "web", "addon", "tunarr"].contains(c.kind)
+    where !c.community && !["recording", "demo", "web", "addon", "tunarr"].contains(c.kind)
       && !occupied.contains(c.id) && !blocked.contains(game.id + "/" + c.id) && !RedZone.station(c)
     {
       let name = c.name.norm
@@ -288,5 +288,23 @@ extension Catalog {
       }
     }
     return matchups + stations + affiliates
+  }
+}
+
+extension Channel {
+  var community: Bool { kind == "community" || kind == "directory" }
+  func communityTitle(_ hidden: Bool) -> String {
+    if !hidden { return name }
+    return group + " • " + String(id.prefix(5))
+  }
+}
+extension Event {
+  func mentionsBothSides(_ text: String) -> Bool {
+    let choices = board?.teamNames ?? participants.map { [$0.norm] }
+    let label = " " + text.norm + " "
+    return choices.count == 2
+      && choices.allSatisfy { side in
+        side.contains { name in name.count >= 3 && label.contains(" " + name + " ") }
+      }
   }
 }

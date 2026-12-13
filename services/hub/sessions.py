@@ -203,7 +203,7 @@ class Pool:
             headers = auth(p) | c.get("_headers", {})
             if p["kind"] == "jellyfin":
                 url = await asyncio.to_thread(jelly, p, c, session)
-            elif p["kind"] == "web":
+            elif p["kind"] == "web" or c.get("kind") == "directory":
                 answer = await resolver.resolve(url)
                 url = answer["url"]
                 headers = answer["headers"]

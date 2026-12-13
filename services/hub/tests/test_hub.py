@@ -263,3 +263,98 @@ def test_dispatcharr_dvr(client):
         body = dict(event=e["id"], pre="2", post="10")
         assert client.post("/v1/record", json=body).is_success
         assert client.post("/v1/record", json=body).status_code == 409
+
+
+def test_directory_import(client):
+    import community
+
+    markup = """<nav><a href="/watch">Watch</a></nav>
+    <a href="/games/north-south"><b>North</b> vs South</a>
+    <a href="javascript:void(0)">Watch</a>
+    <a href="https://127.0.0.1/admin">watch</a>
+    <script>document.write('<a href="/live">watch</a>')</script>
+    <iframe src="https://video.example.org/player"></iframe>
+    <video><source src="https://video.example.org/game.m3u8?token=abcxyz"/></video>
+    <a href="https://video.example.org/game.m3u8?token=abcxyz">duplicate</a>"""
+    rows = community.links(markup.encode(), "https://example.org/nba")
+    assert len(rows) == 3 and "https://example.org/games/north-south" in rows
+    result = client.post(
+        "/v1/admin/provider",
+        json=dict(
+            kind="community",
+            name="NBA",
+            file=encoded(markup),
+            url="https://example.org/nba",
+        ),
+    )
+    assert result.is_success and result.json()["count"] == 3
+    cat = client.get("/v1/catalog")
+    assert "abcxyz" not in cat.text and not cat.json()["catalog"]["events"]
+    stations = cat.json()["catalog"]["channels"]
+    assert sum(c["kind"] == "directory" for c in stations) == 2
+    assert all(c["url"] == "" for c in stations)
+    plain = "NFL RedZone | https://media.example.org/live.m3u8\nhttps://video.example.org/game"
+    assert (
+        client.post(
+            "/v1/admin/provider", json=dict(kind="community", file=encoded(plain))
+        ).json()["count"]
+        == 2
+    )
+    with pytest.raises(transport.Rejected):
+        community.links(
+            b'<title>Just a moment...</title><a href="https://example.org/watch">Watch</a>'
+        )
+
+
+def test_selected_directory_to_lease(client):
+    import community
+
+    index = {"https://example.org/game": ("Stars vs Waves", "example.org")}
+    feed = {
+        "https://media.example.org/play.m3u8?session=hidden": (
+            "Stream 1",
+            "media.example.org",
+        )
+    }
+    with patch("community.index", side_effect=[index, feed]) as read:
+        listing = client.post("/v1/community", json={}).json()
+        assert listing["status"] == "ok"
+        assert client.post("/v1/community", json={}).json() == listing
+        assert read.call_count == 1 and read.call_args.args[0] == community.SPORTSURGE
+        parent = listing["channels"][0]["id"]
+        source = client.post("/v1/community", json={"id": parent}).json()["channels"][0]
+        assert "hidden" not in str(source)
+        assert (
+            client.post(
+                "/v1/community", json={"id": "https://example.org/admin"}
+            ).status_code
+            == 404
+        )
+        assert read.call_count == 2
+    code = client.post("/v1/admin/code", json={}).json()["code"]
+    other = client.post("/v1/pair", json={"code": code, "name": "TV"}).json()["token"]
+    assert (
+        client.post(
+            "/v1/lease",
+            json={"id": source["id"]},
+            headers={"Authorization": "Bearer " + other},
+        ).status_code
+        == 404
+    )
+    acquired = client.post("/v1/lease", json={"id": source["id"]})
+    assert (
+        acquired.is_success
+        and acquired.json()["path"].endswith(".m3u8")
+        and "hidden" not in acquired.text
+    )
+    assert client.post(
+        "/v1/release", json={"lease": acquired.json()["lease"]}
+    ).is_success
+
+
+def test_directory_blocked(client):
+    with patch("community.index", side_effect=transport.Upstream(403)):
+        assert client.post("/v1/community", json={}).json() == {
+            "status": "blocked",
+            "channels": [],
+        }

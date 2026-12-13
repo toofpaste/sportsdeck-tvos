@@ -11,7 +11,9 @@ private func symbol(_ text: String) -> String {
   return names.first { text.lowercased().contains($0.0) }?.1 ?? "sportscourt.fill"
 }
 private func channelTitle(_ c: Channel, _ hidden: Bool) -> String {
-  hidden && ["web", "recording", "addon"].contains(c.kind) ? "\(c.group) \(c.id.prefix(4))" : c.name
+  if c.community { return c.communityTitle(hidden) }
+  return hidden && ["web", "recording", "addon"].contains(c.kind)
+    ? "\(c.group) \(c.id.prefix(4))" : c.name
 }
 // Keep the text legible in all three remote states, independent of the system button tint.
 private struct SpotlightAction: View {
@@ -83,7 +85,9 @@ struct Home: View {
           }
           ChannelRail(
             title: "Sports channels",
-            channels: deck.data.channels.filter { $0.group != Discovery.Directory.us.label }
+            channels: deck.data.channels.filter {
+              !$0.community && $0.group != Discovery.Directory.us.label
+            }
           ) {
             ch in
             highlighted = nil

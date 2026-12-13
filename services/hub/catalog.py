@@ -1,3 +1,4 @@
+import community
 import re, json, time, datetime as dt, base64, functools
 from urllib.parse import urljoin, urlsplit, urlencode, quote
 from defusedxml import ElementTree as ET
@@ -215,6 +216,18 @@ def load(p):
                 )
                 if len(rows) > 20000:
                     raise Rejected("large")
+    elif kind == "community":
+        if p.get("file"):
+            found = community.links(
+                base64.b64decode(p["file"], validate=True),
+                p.get("url", ""),
+                pasted=True,
+            )
+        else:
+            found = community.index(p["url"])
+        rows = community.channels(found, p, p["name"])
+        caps.append("Unverified community listings")
+        guide = ""
     elif kind in ("web", "direct"):
         add(p["name"], p["url"], p["name"], "Web video" if kind == "web" else "Direct")
     elif kind == "xtream":
@@ -432,7 +445,7 @@ def load(p):
         raise Rejected("type")
     for row in rows.values():
         row["guide"] = p.get("crosswalk", {}).get(row["id"], row["guide"])
-    if guide or p.get("xml"):
+    if kind != "community" and (guide or p.get("xml")):
         xml = base64.b64decode(p["xml"]) if p.get("xml") else read(guide, local=local)
         for e in xmltv(xml, rows.values()):
             if len(events) > 50000:

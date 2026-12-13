@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from cryptography.fernet import Fernet
 import qrcode, qrcode.image.svg
 from catalog import load, api, iso
+import community
 from sessions import Pool
 from transport import Rejected, Upstream, origin
 from remote import Remote
@@ -70,6 +71,7 @@ def application(path, initial=None):
     state = store.state
     providers = state["providers"]
     pool = Pool()
+    explorer = community.Browser()
     remote = Remote()
     codes = {}
     attempts = deque()
@@ -134,11 +136,13 @@ def application(path, initial=None):
             await asyncio.sleep(12)
             await pool.sweep()
             for p in active():
-                if p["kind"] in ("web", "direct"):
+                if p["kind"] in ("web", "direct") or (
+                    p["kind"] == "community" and p.get("file")
+                ):
                     continue
                 if (
                     time.time() - p["catalog"]["updated"]
-                    > (60 if p["kind"] == "dispatcharr" else 1800)
+                    > ({"dispatcharr": 60, "community": 300}.get(p["kind"], 1800))
                     and p.get("next", 0) < time.time()
                 ):
                     with contextlib.suppress(HTTPException):
@@ -339,12 +343,23 @@ def application(path, initial=None):
             local=body.get("local") is True,
             crosswalk={},
         )
+        if uid == explorer.provider["id"]:
+            raise Rejected("reserved")
+        if p["kind"] == "community":
+            p["local"] = False
+            if p.get("file") and len(p["file"]) > 2_666_672:
+                raise Rejected("file size")
+            if not p.get("file") and not p["url"]:
+                p["url"] = community.SPORTSURGE
+            if p["url"]:
+                community.target(p["url"])
         if p["url"]:
             origin(p["url"])
         if not p["url"] and not p["file"] and p["kind"] not in ("public", "schedule"):
             raise Rejected()
         await refresh(p)
         if not body.get("test"):
+            explorer.clear()
             providers[uid] = p
             store.save(True)
         return dict(
@@ -355,6 +370,7 @@ def application(path, initial=None):
     async def change(body: dict):
         p = providers[body["id"]]
         op = body["action"]
+        explorer.clear()
         if op == "delete" or op == "toggle":
             p["enabled"] = not p["enabled"]
             if op == "delete":
@@ -409,12 +425,35 @@ def application(path, initial=None):
         store.save()
         return dict(result=result)
 
+    def channel_for(code, owner):
+        row = allrows().get(code) or explorer.lookup(
+            code, owner, {p["id"] for p in active()}
+        )
+        if not row:
+            raise HTTPException(404, "Source expired or disabled")
+        return row
+
+    @app.post("/v1/community")
+    async def browse(request: Request, body: dict[str, str]):
+        owner = request.state.owner
+        parent = channel_for(body["id"], owner) if body.get("id") else None
+        return await explorer.browse(parent, owner, {p["id"]: p for p in active()})
+
     @app.post("/v1/lease")
     async def acquire(request: Request, body: dict[str, str]):
-        c = allrows()[body["id"]]
-        p = providers[c["account"]]
+        c = channel_for(body["id"], request.state.owner)
+        p = (
+            explorer.provider
+            if c["account"] == explorer.provider["id"]
+            else providers[c["account"]]
+        )
         async with locks.setdefault(p["id"], asyncio.Lock()):
-            return await pool.lease(p, c, request.state.owner, record_count(p))
+            return await pool.lease(
+                p,
+                c,
+                request.state.owner,
+                0 if p is explorer.provider else record_count(p),
+            )
 
     @app.get("/media/{key}/{handle}")
     async def media(key: str, handle: str, request: Request):

@@ -84,6 +84,7 @@ struct RedZonePicker: View {
             ).font(.caption)
           }
         }
+        CommunityButton(redZone: true)
         if entering {
           SecureField("Your authorized HTTPS stream URL", text: $url)
           Button("Save NFL RedZone") {

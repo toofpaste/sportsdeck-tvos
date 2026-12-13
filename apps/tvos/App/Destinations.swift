@@ -97,7 +97,8 @@ struct Guide: View {
                     deck.watch(channel: c)
                   } label: {
                     Text(
-                      deck.profile.spoilers && ["web", "recording", "addon"].contains(c.kind)
+                      deck.profile.spoilers
+                        && (c.community || ["web", "recording", "addon"].contains(c.kind))
                         ? c.group : c.name
                     ).lineLimit(1).frame(width: 270)
                   }
@@ -294,6 +295,7 @@ struct Settings: View {
           }
           Button("Patient defaults") { deck.profile.patience = Patience() }
         }
+        Section("Community directories") { CommunityButton() }
         Section("Experimental") {
           Button("Open a video page") { browser = true }.sheet(isPresented: $browser) {
             ExperimentalBrowser()

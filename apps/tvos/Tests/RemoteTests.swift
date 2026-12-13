@@ -50,6 +50,7 @@ final class RemoteTests: XCTestCase {
     XCTAssertTrue(app.buttons["Connect provider"].waitForExistence(timeout: 8))
     XCTAssertTrue(app.staticTexts["No playable source available"].firstMatch.exists)
     XCTAssertTrue(app.buttons["Official NBA viewing options"].exists)
+    XCTAssertTrue(app.buttons["Community links"].exists)
     XCTAssertFalse(app.buttons["Watch Best Source"].exists)
     let capture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     capture.name = "Schedule-without-feed"

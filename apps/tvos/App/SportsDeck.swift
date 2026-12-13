@@ -219,6 +219,7 @@ struct EventDetail: View {
             }
           }
         }
+        if event.coverage != .demo { CommunityButton(game: game) }
         HStack {
           ForEach(event.participants.isEmpty ? [event.league] : event.participants, id: \.self) {
             team in

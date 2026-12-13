@@ -149,7 +149,9 @@ struct Catalog: Codable {
     let byID = Dictionary(channels.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     var found: [String: (Channel, Confidence)] = [:]
     for other in events where other.current(now) && other.coverage == event.coverage {
-      guard let source = byID[other.channel], !blocked.contains(event.id + "/" + source.id) else {
+      guard let source = byID[other.channel], !source.community,
+        !blocked.contains(event.id + "/" + source.id)
+      else {
         continue
       }
       let rank = event.confidence(in: other, now: now, aliases: aliases)

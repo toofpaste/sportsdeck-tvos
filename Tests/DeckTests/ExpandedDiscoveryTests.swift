@@ -10,6 +10,21 @@ final class ExpandedDiscoveryTests: XCTestCase {
       id: key(name), account: "test", name: name, guide: guide, group: "Sports",
       url: "https://example.org/test.m3u8")
   }
+  func testCommunityCandidatesRequireSelection() {
+    var link = channel("North Stars vs City Waves")
+    link.kind = "community"
+    link.group = "example.org"
+    let event = Event.guide(
+      title: "NBA: North Stars vs City Waves", category: "NBA", channel: link.id, start: sunday,
+      end: sunday + 1000, now: sunday)
+    XCTAssertTrue(event.mentionsBothSides(link.name))
+    XCTAssertFalse(event.mentionsBothSides("North Stars vs East River"))
+    XCTAssertFalse(link.communityTitle(true).contains("Stars"))
+    XCTAssertTrue(
+      Catalog(channels: [link], events: [event]).matches(
+        event, now: sunday, blocked: [], approved: []
+      ).isEmpty)
+  }
   func testRedZoneSourcesStaySeparate() throws {
     let rz = channel("US | NFL Red Zone HD")
     let byID = channel("Channel 2", "NFLRedZone.us@SD")

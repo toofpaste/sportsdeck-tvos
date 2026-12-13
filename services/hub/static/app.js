@@ -121,16 +121,22 @@ for(const action of ['pair','finish','launch','up','left','select','right','down
 const provider=$('provider')
 provider.elements.kind.onchange=()=>{
  const kind=provider.elements.kind.value
- $('help').textContent=({public:'Filter by country, language and category. Availability varies by region.',m3u:'Use a subscription address or upload a playlist.',tunarr:'Enter the server root. Channels are labeled personal.',schedule:'Enter a league ID and TheSportsDB key. A schedule does not include playback.',web:'Requires the optional resolver and Node. Playback uses the companion.',addon:'Enter a manifest URL. Only sports or replay catalogs and HTTP streams are supported.',direct:'Register a direct HLS or MP4 link.',xtream:'Enter the server root and your account details.'})[kind]||'Enter the server root and API token.'
+ $('help').textContent=({community:'Leave the address empty to try Sportsurge.net. For another directory use its public HTTPS address. If a browser check blocks the list, paste links or upload a saved page. Use its original address to resolve relative links. Only use sources you can access. Web pages need the optional resolver.',public:'Filter by country, language and category. Availability varies by region.',m3u:'Use a subscription address or upload a playlist.',tunarr:'Enter the server root. Channels are labeled personal.',schedule:'Enter a league ID and TheSportsDB key. A schedule does not include playback.',web:'Requires the optional resolver and Node. Playback uses the companion.',addon:'Enter a manifest URL. Only sports or replay catalogs and HTTP streams are supported.',direct:'Register a direct HLS or MP4 link.',xtream:'Enter the server root and your account details.'})[kind]||'Enter the server root and API token.'
  for(const label of provider.querySelectorAll('[data-for]')){
   label.hidden=!label.dataset.for.split(' ').includes(kind)
-  for(const input of label.querySelectorAll('input'))input.disabled=label.hidden
+  for(const input of label.querySelectorAll('input,textarea'))input.disabled=label.hidden
  }
 }
 provider.elements.kind.onchange()
 provider.onsubmit=async e=>{
  e.preventDefault()
  const values=Object.fromEntries(new FormData(provider));values.local=!!values.local
+ if(values.kind==='community'){
+   if(values.links.trim() && values.listing?.size)return toast('Choose pasted links or a file')
+   if(values.listing?.size>2000000 || values.links.length>2000000)return toast('Directory exceeds 2 MB')
+   values.file=values.listing?.size?values.listing:new Blob([values.links.trim()])
+   delete values.links;delete values.listing
+ }
  for(const n of ['file','xml']){
    const file=values[n];delete values[n]
    if(file?.size){
@@ -138,6 +144,7 @@ provider.onsubmit=async e=>{
      values[n]=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=fail;reader.readAsDataURL(file)})
    }
  }
+ if(values.kind==='community' && !values.file && !values.url)values.url='https://sportsurge.net/'
  values.test=e.submitter.value==='test';toast('Checking source…')
  const res=await api('admin/provider',values)
  toast(res.count+' channels, '+res.events+' programs')

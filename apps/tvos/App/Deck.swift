@@ -398,7 +398,8 @@ import SwiftUI
     let event =
       data.events.first { $0.channel == c.id && $0.current(utc) }
       ?? Event(
-        id: "channel/" + c.id, title: c.name, league: c.group, start: utc, end: utc + 86400,
+        id: "channel/" + c.id, title: c.community ? c.communityTitle(profile.spoilers) : c.name,
+        league: c.group, start: utc, end: utc + 86400,
         channel: c.id,
         coverage: c.kind == "recording" ? .replay : c.kind == "tunarr" ? .personal : .full)
     play(event, source: c, add: adding)

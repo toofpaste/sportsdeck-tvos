@@ -24,3 +24,7 @@ This separate host job checks out the locked revision and runs upstream npm inst
 ## Restore
 
 Export favorites, ordering and aliases in Guide & DVR. Import on the new computer and save. For full recovery stop the hub and securely back up the entire %LOCALAPPDATA%\SportsDeck directory including the key and database together in an encrypted backup. Restore only into the same trusted account. Revoke obsolete devices. Pair the TV again after re-signing if needed. Direct-only credentials may need re-entry.
+
+## Community directory setup
+
+Update the Hub and IPA together. For web page resolution start the companion with the Web option. Direct HLS and compatible file links do not require yt-dlp. Open **Add source → Community directory** to register a public HTTPS page or save a one-time list of links. For a link without a descriptive title, use both team names in the display name or line label. Opening Community links on TV also tries the built-in Sportsurge address. Up to 160 results per page are read as data. A response requiring an interactive browser can leave the list empty. Importing a saved page only reads static links and never transfers the browser session. Do not upload private pages, credentials or cookies.

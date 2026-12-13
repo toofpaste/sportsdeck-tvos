@@ -12,7 +12,9 @@ enum RedZone {
     ].contains(tokens.joined(separator: " "))
   }
   static func station(_ c: Channel) -> Bool {
-    guard !["demo", "recording", "web", "addon", "tunarr"].contains(c.kind) else { return false }
+    guard !c.community && !["demo", "recording", "web", "addon", "tunarr"].contains(c.kind) else {
+      return false
+    }
     let id = c.guide.lowercased().split(separator: "@").first.map(String.init) ?? ""
     return ["nflredzone.us", "nflsundayticketredzone.us"].contains(id) || named(c.name)
   }

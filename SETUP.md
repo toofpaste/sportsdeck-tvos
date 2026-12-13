@@ -12,6 +12,12 @@ Leave **Find public sports automatically** on. The TV checks NBA and NFL schedul
 
 Open **Sports → NFL → NFL RedZone** any day or use the Home shortcut around the Sunday afternoon slate. SportsDeck looks for a RedZone station or an on-air RedZone program. Choose **Watch RedZone** or **Add to multiview**. A channel without guide data is marked unconfirmed. If missing, connect your provider or choose **Add feed** and enter an authorized HTTPS media link. Use the NFL app for NFL+ Premium. A subscription page cannot be used as an HLS link.
 
+## Community directories
+
+Use **Community links** in a game’s details, in NFL RedZone, or in Settings. With the new Hub paired, opening this screen checks Sportsurge.net and any saved directory listings. Both teams must appear in a label for it to be suggested on a matchup. **Browse all links** shows other entries. Choose **Inspect page** to look for feeds, or **Try feed** for a direct stream. An external video page needs the optional web resolver. Use only services you have permission to access.
+
+Sportsurge returned a browser verification page during testing. If that happens, scan the QR code on TV, then use **Add source → Community directory** on the companion. Enter a public directory address, upload a saved HTML listing, or paste one HTTPS link per line. A label is optional. For example, enter `North Stars vs City Waves | https://example.org/watch`. Use the original page address with saved HTML to resolve relative links. A copied list is a snapshot. URL subscriptions refresh about every five minutes. The TV browser is experimental and availability varies.
+
 ## Pair the optional Windows companion
 
 Extract the entire SportsDeck-Hub ZIP on a trusted Windows x64 PC. Verify its SHA-256 first. If Windows marked the downloaded archive as blocked, use Properties → Unblock on the verified ZIP before extracting. In PowerShell, from the extracted folder, run the following with **your PC's private LAN IPv4 address** in place of the example.

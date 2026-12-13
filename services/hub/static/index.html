@@ -9,9 +9,11 @@
 <div class="stats" id="stats"></div>
 <article id="editor" hidden><div class="row"><h2>Connect a source</h2><button class="sub" id="close">Close</button></div>
 <form id="provider">
-<div class="two"><label>Source type<select name="kind"><option value="m3u">M3U playlist</option><option value="direct">Direct stream</option><option value="public">Public sports • iptv-org</option><option value="xtream">Xtream</option><option value="dispatcharr">Dispatcharr</option><option value="jellyfin">Jellyfin</option><option value="tunarr">Tunarr</option><option value="web">Web video • yt-dlp</option><option value="addon">HTTP add-on</option><option value="schedule">TheSportsDB</option></select></label><label>Display name<input name="name" required maxlength="60" placeholder="Weekend sports"></label></div>
+<div class="two"><label>Source type<select name="kind"><option value="m3u">M3U playlist</option><option value="direct">Direct stream</option><option value="public">Public sports • iptv-org</option><option value="xtream">Xtream</option><option value="dispatcharr">Dispatcharr</option><option value="jellyfin">Jellyfin</option><option value="tunarr">Tunarr</option><option value="community">Community directory • Sportsurge or custom</option><option value="web">Web video • yt-dlp</option><option value="addon">HTTP add-on</option><option value="schedule">TheSportsDB</option></select></label><label>Display name<input name="name" required maxlength="60" placeholder="Weekend sports"></label></div>
 <p id="help"></p>
-<label data-for="m3u direct xtream dispatcharr jellyfin tunarr web addon">Address<input type="password" name="url" autocomplete="off" placeholder="https://"></label>
+<label data-for="community">Paste links, one per line<textarea name="links" rows="4" placeholder="Home vs Away | https://example.org/watch"></textarea></label>
+<label data-for="community">Or upload a saved listing page or text file<input type="file" name="listing" accept=".html,.htm,.txt"></label>
+<label data-for="m3u direct xtream dispatcharr jellyfin tunarr web addon community">Address<input type="password" name="url" autocomplete="off" placeholder="https://"></label>
 <div class="two"><label data-for="m3u">Playlist file<input name="file" type="file" accept=".m3u,.m3u8,.gz"></label><label data-for="m3u direct xtream">XMLTV guide file<input name="xml" type="file" accept=".xml,.gz"></label></div>
 <label data-for="m3u direct xtream">Guide subscription<input type="password" autocomplete="off" name="guide" placeholder="Optional XMLTV URL"></label>
 <label data-for="xtream">User<input name="user" autocomplete="off"></label>
