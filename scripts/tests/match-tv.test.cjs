@@ -101,3 +101,99 @@ test("Play/pause still responds only to the parent on the app origin", () => {
   v.toggle({origin: home, source: v.top, data: "deck-toggle"});
   assert.equal(count, 1);
 });
+
+const nativeCode = fs.readFileSync(path.join(__dirname, "../../apps/tvos/App/NativeHLS.js"), "utf8");
+function engine({hls = true, source = false, delayed = false} = {}) {
+  class Video extends EventTarget {
+    canPlayType(type) { return hls && type === "application/vnd.apple.mpegurl" ? "maybe" : ""; }
+    pause() { this.paused = true; }
+    load() { this.reloaded = true; }
+    removeAttribute(name) { delete this[name]; }
+  }
+  class Library {
+    static isSupported() { return source; }
+    static Events = {MANIFEST_PARSED:"ready", MEDIA_ATTACHED:"attached", ERROR:"error"};
+    static ErrorTypes = {NETWORK_ERROR:"network", MEDIA_ERROR:"media"};
+  }
+  const container = new EventTarget();
+  container.createElement = () => new Video();
+  container.baseURI = "https://example.org/path/";
+  const window = delayed ? {} : {Hls:Library};
+  vm.runInNewContext("(" + nativeCode + ")(url=>url.protocol==='https:')", {
+    window, HTMLVideoElement:Video, document:container, URL, queueMicrotask
+  });
+  if (delayed) {
+    window.Hls = Library;
+    container.dispatchEvent(new Event("DOMContentLoaded"));
+  }
+  return {Video, Library, Hls:window.Hls};
+}
+
+test("Use native HLS only if Hls.js is unsupported and native playback exists", () => {
+  for (const config of [{hls:false}, {source:true}]) {
+    const {Library,Hls} = engine(config);
+    assert.equal(Hls, Library);
+  }
+  const {Library,Hls} = engine({delayed:true});
+  assert.notEqual(Hls, Library);
+  assert.equal(Hls.Events, Library.Events);
+  assert.equal(Hls.isSupported(), true);
+});
+
+test("Native playback supports both attachment orders and releases owned media", () => {
+  for (const attachFirst of [false, true]) {
+    const {Video,Hls} = engine();
+    const v = new Video();
+    const player = new Hls();
+    let ready = 0;
+    player.once(Hls.Events.MANIFEST_PARSED, () => ++ready);
+    if (attachFirst) player.attachMedia(v);
+    player.loadSource("game.m3u8");
+    if (!attachFirst) player.attachMedia({media:v});
+    assert.equal(v.src, "https://example.org/path/game.m3u8");
+    assert.equal(v.playsInline, true);
+    assert.equal(ready, 0);
+    v.dispatchEvent(new Event("loadedmetadata"));
+    v.dispatchEvent(new Event("loadedmetadata"));
+    assert.equal(ready, 1);
+    player.stopLoad();
+    assert.equal(v.src, undefined);
+    player.startLoad();
+    assert.equal(v.src, "https://example.org/path/game.m3u8");
+    player.destroy();
+    assert.equal(v.paused, true);
+    assert.equal(v.src, undefined);
+    assert.equal(player.url, null);
+    assert.equal(player.media, null);
+  }
+});
+
+test("Custom loaders, DRM, non-HTTPS URLs and credentials never become video sources", () => {
+  for (const [config,url] of [[{emeEnabled:true}], [{drmSystems:{key:{}}}], [{xhrSetup(){}}],
+      [{pLoader:class{}}], [{loader:class{}}], [{}, "data:video/mp4,test"],
+      [{}, "blob:https://example.org/foo"], [{}, "http://example.org/game.m3u8"],
+      [{}, "https://example@example.org/game.m3u8"]]) {
+    const {Video,Hls} = engine();
+    const v = new Video();
+    const player = new Hls(config);
+    let failed = false;
+    player.on(Hls.Events.ERROR, (_,data) => { failed = data.fatal; });
+    player.attachMedia(v);
+    player.loadSource(url || "game.m3u8");
+    assert.equal(v.src, undefined);
+    assert.equal(failed, true);
+  }
+});
+
+test("Late attachment listeners can start a feed and cancelled players stay stopped", async () => {
+  for (const cancel of [false, true]) {
+    const {Video,Hls} = engine();
+    const v = new Video();
+    const player = new Hls();
+    player.attachMedia(v);
+    player.on(Hls.Events.MEDIA_ATTACHED, () => player.loadSource("/live.m3u8"));
+    if (cancel) player.destroy();
+    await Promise.resolve();
+    assert.equal(v.src, cancel ? undefined : "https://example.org/live.m3u8");
+  }
+});

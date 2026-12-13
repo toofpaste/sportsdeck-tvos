@@ -77,9 +77,13 @@ private struct MatchPlayer: View {
           HStack {
             Button("Back") { dismiss() }
             Text(match.event.label(deck.profile.spoilers)).lineLimit(1)
-              .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+              .font(.headline).minimumScaleFactor(0.75).frame(
+                maxWidth: .infinity, alignment: .leading)
             #if os(tvOS)
-              if !formatFailure { Button("Play / Pause") { toggleVideo() } }
+              if !formatFailure {
+                Button(action: toggleVideo) { Image(systemName: "playpause.fill") }
+                  .accessibilityLabel("Play / Pause")
+              }
             #endif
             Button("Servers") { choosing = true }
             Button("Retry") {
@@ -128,6 +132,10 @@ private struct MatchPlayer: View {
         VStack(spacing: 24) {
           Text("Player options").font(.title2.bold())
           Text(TVPlayback.report(capabilities)).font(.caption)
+          Text(
+            "Mobile requests the iPhone player. Apple TV mode tries built-in HLS playback for compatible feeds."
+          )
+          .font(.caption).frame(maxWidth: 960).multilineTextAlignment(.center)
           Button("Try " + attempt.mode.alternate.rawValue + " mode") {
             showModes = false
             attempt.switchMode()
@@ -173,7 +181,7 @@ private struct MatchPlayer: View {
   private var recovery: some View {
     HStack(spacing: 76) {
       VStack(alignment: .leading, spacing: 28) {
-        Label("This video format couldn’t play", systemImage: "tv").font(.title2.bold())
+        Label("This stream won’t play on this TV", systemImage: "tv").font(.title2.bold())
         Text(selected?.label ?? "Automatic server selection").foregroundStyle(Color.sea)
         Text(
           "Try another server or open this feed on iPhone. Some video formats need browser features unavailable on Apple TV."
@@ -268,6 +276,7 @@ private struct MatchPlayer: View {
     capabilities = ""
     #if DEBUG
       let hlsTest = ProcessInfo.processInfo.arguments.contains("--tv-hls-probe")
+      if deck.testing && hlsTest && attempt.mode == .mobile { attempt.switchMode() }
       if deck.testing && !hlsTest && !ProcessInfo.processInfo.arguments.contains("--tv-web-probe") {
         message = selected?.label ?? "Automatic server selection"
         if ProcessInfo.processInfo.arguments.contains("--format-error") {

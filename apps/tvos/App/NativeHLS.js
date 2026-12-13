@@ -62,9 +62,14 @@ function installNativeHLS(allowURL) {
         if (!(media instanceof HTMLVideoElement)) throw new TypeError("Expected video");
         this.media = media;
         media.playsInline = true;
+        media.preload = "auto";
         media.addEventListener("loadedmetadata", this.ready);
         media.addEventListener("error", this.fail);
-        this.trigger(events.MEDIA_ATTACHED, {media});
+        // The regular MediaSource attachment is asynchronous. Give the page
+        // a chance to register its MEDIA_ATTACHED handler before notifying it.
+        queueMicrotask(() => {
+          if (this.media === media) this.trigger(events.MEDIA_ATTACHED, {media});
+        });
         this.startLoad();
       }
       loadSource(value) {

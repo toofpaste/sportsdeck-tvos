@@ -9,3 +9,11 @@
 - No physical Apple TV, external signing, real DVR server, private browser, authenticated provider or remote device has been verified. The remaining hardware tests are in APPLE_TV_ACCEPTANCE.md.
 
 The community update brings the suite to 27 Swift and 8 Python tests. The directory tests exercise saved HTML and text, blocked pages, duplicate and private links, manual matching, child pages, scoped lease creation and revocation. A 390×844 phone test imported two example links. Sportsurge.net served HTTP 403 in the live check. No interactive challenge was bypassed and no live feed from that directory was verified.
+
+## Apple TV browser compatibility
+
+The [simulator capability check](https://github.com/toofpaste/sportsdeck-tvos/actions/runs/49061047986) loaded a local page in a real tvOS WebKit view. It reported the mobile profile and native HLS. Neither Media Source API reported H.264 support. A separate local WebKit test used the SportsDeck page and a synthetic iframe displaying the reported browser error. The TV script recognized it.
+
+Run `swift test` (37 tests), `node --test scripts/tests/match-tv.test.cjs` (9 tests) and the frozen hub suite (8 tests). The media test uses a four-second synthetic color pattern on a loopback-only server. Recreate the file with `ffmpeg -f lavfi -i 'testsrc=size=160x96:duration=4:rate=15' -pix_fmt yuv420p -c:v libx264 -profile:v baseline -g 30 -f mpegts fixtures/webkit.mpegts`. The simulator waits for the expected video width and an advancing media clock. [The native HLS test](https://github.com/toofpaste/sportsdeck-tvos/actions/runs/49061735793) confirmed decoding alongside the remote and format recovery checks. The fixture server and local HTTP path are excluded from the device build.
+
+Third-party live game video cannot be established from fixtures. The same NBA player loaded in Linux WebKit with the new mobile profile, then its service returned HTTP 401. The owner reported the iPhone app works on their device.

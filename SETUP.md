@@ -10,7 +10,13 @@
 
 Automatic discovery checks the public EmbedSE schedule used by Tab Lockdown about once a minute while the app is active. Home puts live games with servers first. Open **Watch StreamEast** from the featured game or a game’s details. The player tries automatic server selection. Select **Servers** for available team feeds, language choices and individual servers. Online counts come from the provider. They do not establish successful playback. The player may show ads.
 
-On Apple TV press Play/Pause to control video, use Back to show hidden controls, and select **Open on phone** for the game QR code. If the browser is unsupported, the provider declines access or the player stays blank, choose another server, try the browser handoff or return to **Details & feeds** for native sources. A webpage cannot be added to the native multiview grid. **Recently checked HLS feeds** means the device read a live media playlist on the current network. Decoding and geographic availability can still vary.
+The Apple TV player starts in **Mobile** mode to request the iPhone layout. This changes only the embedded player’s user agent. If the player reports that the browser cannot play the stream, SportsDeck tries **Apple TV** mode once with the same game and server selection. Choose **Player** to see which video formats WebKit reports and switch modes manually. **Retry** keeps the team feed and starts again in Mobile mode. No automatic mode change occurs after playback starts.
+
+In Apple TV mode, compatible players that use Hls.js can play a direct HTTPS playlist through WebKit’s built-in HLS decoder when Media Source playback is unsupported. This requires a player that exposes the standard Hls.js interface. Streams that require custom loading, a license or other browser features may still fail.
+
+Press Play/Pause to control video and Back to show hidden controls. If the feed still fails, choose **Servers** or **Watch matched TV feed** when an eligible native source exists. **Open on phone** displays a QR code for that game in Safari. You can also open the game in SportsDeck for iPhone. From your iPhone try AirPlay or Control Center → Screen Mirroring and select this Apple TV. The provider, network and device determine whether sharing is available.
+
+A webpage cannot be added to the native multiview grid. **Recently checked HLS feeds** means the device read a live media playlist on the current network. Decoding and geographic availability can still vary.
 
 The [public player page](https://toofpaste.github.io/sportsdeck-tvos/) is a static, empty player shell. Only a match ID and optional server number go in the URL fragment. Opening a game contacts GitHub Pages, EmbedSE and the player's services. Use only broadcasts you have permission to access. Disable **Find public sports automatically** to stop automatic directory and schedule checks.
 
