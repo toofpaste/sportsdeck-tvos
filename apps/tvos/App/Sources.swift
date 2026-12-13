@@ -166,7 +166,7 @@ func demoCatalog() -> Catalog {
   var out = Catalog()
   let kickoff = floor(utc / 3600) * 3600
   for (n, title) in [
-    "NFL: San Francisco 49ers vs Seattle", "NCAA Football: Oregon Ducks vs Stanford",
+    "NFL: San Francisco 49ers vs Seattle Seahawks", "NCAA Football: Oregon Ducks vs Stanford",
     "NBA: Portland vs Miami", "Golf: Pacific Open • Round 2",
   ].enumerated() {
     let id = "demo\(n+1)"

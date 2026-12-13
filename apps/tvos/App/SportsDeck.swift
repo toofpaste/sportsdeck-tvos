@@ -12,7 +12,7 @@ extension Color {
   @Environment(\.scenePhase) var scene
   var body: some Scene {
     WindowGroup {
-      MainView().environmentObject(deck).preferredColorScheme(.dark).tint(.sea)
+      MainView().environmentObject(deck).preferredColorScheme(.dark)
         .task { await deck.maintain() }
         .onReceive(
           NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)

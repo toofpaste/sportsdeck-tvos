@@ -75,12 +75,20 @@ def publish():
     )
     for item in (ipa, hub, Path("THIRD_PARTY_NOTICES.txt"), Path("SETUP.md")):
         shutil.copy(item, out / item.name)
-    for path in list(Path("screens").rglob("*.png")) + list(
-        Path("screens").rglob("*.jpg")
-    ):
-        if "SportsDeck-Home" in path.name:
-            shutil.copy(path, out / ("SportsDeck-Home" + path.suffix))
-            break
+    # xcresulttool exports UUID filenames. Only ship the named, synthetic UI fixture.
+    screens = Path("screens")
+    tests = json.loads((screens / "manifest.json").read_text())
+    capture = next(
+        a["exportedFileName"]
+        for test in tests
+        if test["testIdentifier"] == "RemoteTests/testHomeAndRemote()"
+        for a in test["attachments"]
+        if a["suggestedHumanReadableName"].startswith("SportsDeck-Home_")
+        and not a["isAssociatedWithFailure"]
+    )
+    check(Path(capture).name == capture and capture.endswith(".png"), "Invalid screenshot")
+    check((screens / capture).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "Missing screenshot")
+    shutil.copy(screens / capture, out / "SportsDeck-Home.png")
     manifest = dict(
         commit=sha,
         workflowRun=run,

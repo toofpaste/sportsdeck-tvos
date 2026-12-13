@@ -13,6 +13,38 @@ private func symbol(_ text: String) -> String {
 private func channelTitle(_ c: Channel, _ hidden: Bool) -> String {
   hidden && ["web", "recording", "addon"].contains(c.kind) ? "\(c.group) \(c.id.prefix(4))" : c.name
 }
+// Keep the text legible in all three remote states, independent of the system button tint.
+private struct SpotlightAction: View {
+  let title: String
+  let icon: String
+  var primary = false
+  let action: () -> Void
+  @FocusState private var focused: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    Button(action: action) {
+      Label(title, systemImage: icon)
+        .labelStyle(.titleAndIcon)
+        .font(.system(size: 30, weight: .bold))
+        .lineLimit(1)
+        .foregroundStyle(focused || primary ? Color.ink : Color.white)
+        .padding(.horizontal, 36)
+        .frame(minWidth: primary ? 386 : 220, minHeight: 74)
+        .background(focused ? Color.white : primary ? .sea : .ink.opacity(0.86), in: Capsule())
+        .overlay(
+          Capsule().stroke(focused ? Color.ink : .white.opacity(0.38), lineWidth: focused ? 4 : 2)
+        )
+        .overlay(Capsule().inset(by: -6).stroke(focused ? Color.white : .clear, lineWidth: 4))
+        .scaleEffect(focused && !reduceMotion ? 1.045 : 1)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: focused)
+    }
+    .buttonStyle(.plain)
+    .focused($focused)
+    .accessibilityLabel(title)
+  }
+}
+
 struct Home: View {
   @EnvironmentObject var deck: Deck
   @State var highlighted: Event?
@@ -112,37 +144,30 @@ struct Home: View {
       }.font(.caption.bold()).tracking(1.5).padding(.leading, 40)
       Text(title).font(.system(size: 72, weight: .heavy, design: .rounded)).lineLimit(2)
         .minimumScaleFactor(0.65)
-        .frame(width: 1110, alignment: .leading).padding(.leading, 40)
-      HStack(spacing: 30) {
+        .frame(width: 1480, alignment: .leading).padding(.leading, 40)
+      HStack(spacing: 36) {
         if game != nil || channel != nil {
-          Button {
+          SpotlightAction(
+            title: deck.adding
+              ? "Add to multiview" : game != nil ? "Watch best feed" : "Watch channel",
+            icon: deck.adding ? "plus" : "play.fill", primary: true
+          ) {
             if let game { deck.play(game) } else if let channel { deck.watch(channel: channel) }
-          } label: {
-            Label(
-              deck.adding ? "Add to multiview" : game != nil ? "Watch best feed" : "Watch channel",
-              systemImage: "play.fill"
-            ).frame(minWidth: 404)
           }
           .accessibilityIdentifier("primary-watch").prefersDefaultFocus(true, in: region)
           if let game {
-            Button {
-              detail = game
-            } label: {
-              Label("Details & feeds", systemImage: "list.bullet")
-            }
-            Button {
+            SpotlightAction(title: "Details & feeds", icon: "list.bullet") { detail = game }
+            SpotlightAction(title: "Multiview", icon: "square.grid.2x2.fill") {
               deck.play(game, add: true)
-            } label: {
-              Label("Multiview", systemImage: "square.grid.2x2.fill")
             }
           } else if let channel {
-            Button {
+            SpotlightAction(title: "Multiview", icon: "square.grid.2x2.fill") {
               deck.adding = true
               deck.watch(channel: channel)
-            } label: {
-              Label("Multiview", systemImage: "square.grid.2x2.fill")
             }
-            Button(deck.profile.favorites.contains(channel.name) ? "★ Saved" : "☆ Favorite") {
+            let saved = deck.profile.favorites.contains(channel.name)
+            SpotlightAction(title: saved ? "Saved" : "Favorite", icon: saved ? "star.fill" : "star")
+            {
               deck.toggleFavorite(channel.name)
             }
           }
@@ -226,7 +251,8 @@ struct BroadcastFace<Footer: View>: View {
         Spacer()
         Text(badge).foregroundStyle(Color.ember)
       }.font(.system(size: 22, weight: .bold))
-      Text(title).font(.system(size: 34, weight: .bold)).lineLimit(2).minimumScaleFactor(0.76)
+      Text(title).font(.system(size: 34, weight: .bold)).foregroundStyle(.white)
+        .lineLimit(2).minimumScaleFactor(0.76)
       Spacer(minLength: 0)
       HStack { footer() }.font(.system(size: 23, weight: .medium)).foregroundStyle(
         .white.opacity(0.84))
