@@ -30,7 +30,10 @@ function streamEast(command) {
     if (url.origin !== page.origin || url.username || url.password || url.search || url.hash) return "";
     return url.pathname;
   }
-  if (one('a.se-mob-auth-login[href*="/login/"],a.se-chrome__cta[href*="/login/"]')) return {state:"guest"};
+  // The site can list member-only links even on free pages. Honor its access indicator.
+  const membership = one("[data-se-stream-user-premium]")?.dataset.seStreamUserPremium;
+  if (membership !== "1" && one('a.se-mob-auth-login[href*="/login/"],a.se-chrome__cta[href*="/login/"]')) return {state:"guest"};
+  if (membership === "0") return {state:"membership"};
   if (command === "home" && one("#se-live-matches")) {
     const cards = Array.from(document.querySelectorAll(".m-card--live")).slice(0,500);
     return {state:"home",rows:cards.map(card => {
