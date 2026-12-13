@@ -14,6 +14,9 @@ extension Color {
     WindowGroup {
       MainView().environmentObject(deck).preferredColorScheme(.dark)
         .task { await deck.maintain() }
+        .task(id: deck.canFetchSchedules ? 1 : deck.autoFind ? 0 : -1) {
+          await deck.followSchedules()
+        }
         .onReceive(
           NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
         ) { _ in
@@ -124,30 +127,97 @@ struct EventDetail: View {
   @State var pre = 2
   @State var post = 10
   @State var feedback = ""
+  @State private var showSources = false
+  @State private var showChannels = false
+  @State private var showOptions = false
   func launch(_ c: Channel? = nil, _ add: Bool = false) {
     dismiss()
     Task { @MainActor in
       try? await Task.sleep(for: .milliseconds(400))
-      deck.play(event, source: c, add: add)
+      deck.play(deck.latest(event), source: c, add: add)
     }
   }
   var body: some View {
+    let game = deck.latest(event)
     ScrollView {
       VStack(alignment: .leading, spacing: 30) {
         Text(event.league + "  /  " + event.coverage.rawValue.uppercased()).foregroundStyle(
           Color.sea)
-        Text(event.label(deck.profile.spoilers)).font(.largeTitle.bold())
+        Text(game.label(deck.profile.spoilers)).font(.largeTitle.bold())
         Text(
-          Date(timeIntervalSince1970: event.start),
+          Date(timeIntervalSince1970: game.start),
           format: .dateTime.weekday().month().day().hour().minute())
-        if !deck.candidates(event).isEmpty {
+        if game.board != nil {
+          Text(
+            (game.id.hasPrefix("nba:") ? "NBA schedule  •  " : "ESPN schedule  •  ")
+              + game.liveBadge(deck.now)
+          ).font(.caption.bold())
+            .foregroundStyle(Color.sea)
+          Label(
+            game.networkLabel.isEmpty ? "Broadcaster not listed" : game.networkLabel,
+            systemImage: "tv"
+          )
+          .font(.title3.bold())
+        }
+        if !deck.candidates(game).isEmpty {
           HStack {
             Button("Watch Best Source") { launch() }
             Button("Add to multiview") { launch(nil, true) }
           }
         } else {
-          Text(event.start > utc ? "Upcoming" : "No playable source available")
-          Button("Refresh sources") { Task { await deck.refresh() } }
+          Text(game.start > utc ? "Upcoming" : "No playable source available")
+          if game.board != nil {
+            Text(
+              "SportsDeck checks your channels for this matchup. Local coverage and subscriptions vary."
+            )
+            .font(.caption).foregroundStyle(.secondary)
+            let possible = deck.data.networkShortcuts(
+              for: game, now: deck.now, blocked: deck.profile.blocked)
+            if !possible.isEmpty {
+              Button(
+                showChannels
+                  ? "Hide channels" : "Check channels (\(possible.count)) • Game unconfirmed"
+              ) { showChannels.toggle() }
+            }
+            if showChannels {
+              ForEach(possible) { channel in
+                Button("Open " + channel.name + " • Game unconfirmed") {
+                  dismiss()
+                  Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(400))
+                    deck.watch(channel: channel)
+                  }
+                }
+              }
+            }
+          }
+          HStack {
+            Button(deck.busy ? "Checking…" : "Refresh sources") {
+              Task { await deck.loadSchedules() }
+              Task { await deck.refresh() }
+            }.disabled(deck.busy)
+            Button("Connect provider") { showSources = true }
+          }.sheet(isPresented: $showSources) { Settings() }
+        }
+        if let board = game.board {
+          let destination =
+            game.league == "NFL"
+            ? "https://www.nfl.com/ways-to-watch"
+            : board.watch ?? NBAWatch.page(board.day).absoluteString
+          Button(
+            board.watch == nil ? "Official " + game.league + " viewing options" : "Watch on NBA.com"
+          ) { showOptions = true }
+          .sheet(isPresented: $showOptions) {
+            VStack(spacing: 28) {
+              Text(game.label(deck.profile.spoilers)).font(.title2.bold())
+              QR(address: destination)
+              Text("Scan to open " + game.league + ".com on your phone")
+              Text(
+                "The league page may show scores. Access depends on your subscription and location."
+              ).font(.caption)
+              Button("Back") { showOptions = false }
+            }
+          }
         }
         HStack {
           ForEach(event.participants.isEmpty ? [event.league] : event.participants, id: \.self) {
@@ -182,7 +252,7 @@ struct EventDetail: View {
             }
           }
         }
-        if deck.data.channels.contains(where: { $0.id == event.channel && $0.managed }),
+        if let program = deck.recordable(game),
           let hub = deck.hub
         {
           HStack {
@@ -192,7 +262,7 @@ struct EventDetail: View {
               Task {
                 do {
                   try await hub.send(
-                    "record", ["event": event.id, "pre": String(pre), "post": String(post)])
+                    "record", ["event": program.id, "pre": String(pre), "post": String(post)])
                   feedback = "Scheduled"
                 } catch { feedback = "Check recorder capacity and access" }
               }

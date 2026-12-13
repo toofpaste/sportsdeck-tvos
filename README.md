@@ -4,6 +4,8 @@ A native Apple TV sports viewer with automatic public source discovery, a guide,
 
 [Download a prerelease](https://github.com/toofpaste/sportsdeck-tvos/releases) · [Install and pair](SETUP.md) · [Windows guide](docs/WINDOWS_SETUP.md) · [Integration status](docs/INTEGRATIONS.md)
 
+**NBA and NFL** now appear from independent schedules. On Home, choose **Where to watch** for unmatched games. The official NBA Watch action opens on your phone by QR when available. **Sports → NFL → NFL RedZone** finds dedicated channels and live guide listings, including an option to add RedZone to multiview. Open **Add feed** for an authorized direct link. The app supplies no premium subscriptions.
+
 **The IPA requires external re-signing.** It targets tvOS 18.0 and uses AVPlayer. Opening the app retrieves the public sports catalog and available U.S. listings. Select a current game or channel to play. Choose Add game while watching, then select the next event to build a grid. Select any tile to change its audio, lock a feed or report the wrong game. A subscription may still be needed for a particular event.
 
 One short interruption keeps the current feed. Ordinary recovery starts after a continuous corroborated 12 seconds, extended for longer HLS segments, or after at least three incidents totaling 12 seconds in two minutes. [See the full policy](docs/RECOVERY_BEHAVIOR.md).

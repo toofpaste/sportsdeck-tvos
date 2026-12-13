@@ -7,7 +7,20 @@ import SwiftUI
   @Published var profile: Profile { didSet { save(profile, "profile.v1") } }
   @Published var sources: [Source]
   @Published var hub: Hub?
-  @Published var data = Catalog()
+  @Published var data = Catalog() { didSet { rebuildListings() } }
+  @Published private(set) var listings = [Event]()
+  @Published private(set) var missingSchedules = Set<String>()
+  private(set) var scheduledGames = [Event]()
+  @Published private(set) var redZone = [(channel: Channel, program: Event?)]()
+  private func updateRedZone() {
+    redZone = data.redZoneFeeds(now: utc, blocked: profile.blocked)
+  }
+  private var nbaCards = [String: (Double, [Event])]()
+  private var retryBoard = [String: Double]()
+  private var fetchingSchedules = false
+  private var lastScheduleDay = ""
+  var testing: Bool { ProcessInfo.processInfo.arguments.contains("--demo") }
+  var canFetchSchedules: Bool { autoFind && !testing && online && active }
   @Published var tiles = [Tile]()
   @Published var expanded: UUID?
   @Published var showPlayer = false
@@ -48,9 +61,30 @@ import SwiftUI
       UserDefaults.standard.data(forKey: "health.v1").flatMap {
         try? JSONDecoder().decode([String: Health].self, from: $0)
       } ?? [:]
-    if ProcessInfo.processInfo.arguments.contains("--demo") { profile.demo = true }
+    if testing { profile.demo = true }
     data = (try? Vault.read()) ?? Catalog()
     if profile.demo && data.channels.isEmpty { data = demoCatalog() }
+    if autoFind && !testing, let cached = UserDefaults.standard.data(forKey: "scoreboards.v1") {
+      scheduledGames = ((try? JSONDecoder().decode([Event].self, from: cached)) ?? []).filter {
+        $0.board != nil && $0.updated > utc - 86400 && $0.end > utc
+      }
+    }
+    #if DEBUG
+      if testing && ProcessInfo.processInfo.arguments.contains("--empty-nba-guide") {
+        data = Catalog()
+        scheduledGames = [
+          Event(
+            id: "fixture-nba", title: "North Stars at City Waves", league: "NBA",
+            start: utc - 600, end: utc + 3600, channel: "",
+            participants: ["North Stars", "City Waves"],
+            status: "live", sport: "NBA", updated: utc,
+            board: GameListing(
+              day: "fixture", networks: ["Test Sports"],
+              teamNames: [["north stars"], ["city waves"]]))
+        ]
+      }
+    #endif
+    rebuildListings()
     network.pathUpdateHandler = { [weak self] path in
       Task { @MainActor in self?.online = path.status == .satisfied }
     }
@@ -88,11 +122,102 @@ import SwiftUI
       await refresh()
     } catch { notice = "Pairing failed • request a new code" }
   }
+  private func rebuildListings() {
+    listings = data.browse(with: scheduledGames, now: utc)
+    updateRedZone()
+  }
+  // Separate from provider refresh. Slow playlists, an empty catalog or an unavailable
+  // XMLTV server must never block the scoreboard.
+  func followSchedules() async {
+    if !autoFind && !testing {
+      scheduledGames = []
+      nbaCards = [:]
+      retryBoard = [:]
+      missingSchedules = []
+      UserDefaults.standard.removeObject(forKey: "scoreboards.v1")
+      rebuildListings()
+    }
+    while canFetchSchedules && !Task.isCancelled {
+      await loadSchedules()
+      try? await Task.sleep(for: .seconds(30))
+    }
+  }
+  func loadSchedules() async {
+    guard canFetchSchedules && !fetchingSchedules else { return }
+    fetchingSchedules = true
+    defer { fetchingSchedules = false }
+    let days = Scoreboard.days(at: utc)
+    if lastScheduleDay != days[0] {
+      lastScheduleDay = days[0]
+      nbaCards = nbaCards.filter { days.contains($0.key) }
+      retryBoard = [:]
+    }
+    for day in days {
+      for league in Scoreboard.League.allCases {
+        let scope = league.rawValue + day
+        guard (retryBoard[scope] ?? 0) <= utc else { continue }
+        guard canFetchSchedules && !Task.isCancelled else { return }
+        do {
+          let primary = try? Scoreboard.parse(
+            await fetch(Scoreboard.endpoint(day, league: league), limit: 2_000_000, timeout: 8),
+            day: day, now: utc, league: league)
+          guard canFetchSchedules && !Task.isCancelled else { return }
+          var rows = primary ?? []
+          if league == .nba {
+            if (nbaCards[day]?.0 ?? 0) <= utc || primary == nil {
+              let cards = try? NBAWatch.games(
+                await fetch(NBAWatch.page(day), limit: 3_000_000, timeout: 8), day: day, now: utc)
+              if let cards { nbaCards[day] = (utc + 300, cards) }
+            }
+            guard canFetchSchedules && !Task.isCancelled else { return }
+            let recent = (nbaCards[day]?.1 ?? []).filter { utc - $0.updated < 600 }
+            rows = NBAWatch.combine(rows, recent)
+          }
+          guard primary != nil || !rows.isEmpty else { throw SourceError.unavailable }
+          let now = utc
+          scheduledGames = Scoreboard.merge(
+            scheduledGames, replacing: day, with: rows, now: now, league: league)
+          let near = rows.contains { $0.end > now && $0.start <= now + 1800 }
+          retryBoard[scope] = now + (near ? 60 : day == days.first ? 600 : 3600)
+          if day == days.first { missingSchedules.remove(league.name) }
+          save(scheduledGames, "scoreboards.v1")
+          rebuildListings()
+        } catch {
+          guard !Task.isCancelled && canFetchSchedules else { return }
+          retryBoard[scope] = utc + 120
+          if day == days.first { missingSchedules.insert(league.name) }
+          rebuildListings()
+        }
+      }
+    }
+  }
+  func latest(_ event: Event) -> Event {
+    guard event.board != nil else { return event }
+    if let game = scheduledGames.first(where: { $0.id == event.id }) { return game }
+    var missing = event
+    missing.status = "unavailable"
+    return missing
+  }
+  func recordable(_ event: Event) -> Event? {
+    guard !["unavailable", "postponed", "final", "cancelled"].contains(event.status) else {
+      return nil
+    }
+    let managed = Set(data.channels.filter(\.managed).map(\.id))
+    guard event.board != nil else { return managed.contains(event.channel) ? event : nil }
+    return data.events.first { row in
+      managed.contains(row.channel) && row.end > utc && utc - row.updated <= 21600
+        && !profile.blocked.contains(event.id + "/" + row.channel)
+        && event.scheduleMatch(row, aliases: data.aliases) >= .verifiedMapping
+    }
+  }
   func refresh() async {
+    #if DEBUG
+      if testing && ProcessInfo.processInfo.arguments.contains("--empty-nba-guide") { return }
+    #endif
     let id = UUID()
     refreshID = id
     busy = true
-    let discover = autoFind && !ProcessInfo.processInfo.arguments.contains("--demo")
+    let discover = autoFind && !testing
     var result = profile.demo ? demoCatalog() : Catalog()
     let previous = data
     var errors = 0
@@ -188,11 +313,12 @@ import SwiftUI
       if Task.isCancelled { return }
       now = utc
       ticks += 1
+      if ticks % 3 == 0 { updateRedZone() }
       save(health, "health.v1")
       pressure =
         ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
       trim()
-      for event in data.events
+      for event in listings
       where profile.reminders.contains(event.id) && event.start - now <= 300 && event.end > now
         && notified.insert(event.id).inserted
       {
@@ -250,7 +376,8 @@ import SwiftUI
         $0.id == event.channel && !profile.blocked.contains(event.id + "/" + $0.id)
       }.map { ($0, .explicit) }
     }
-    return data.matches(event, now: utc, blocked: profile.blocked, approved: profile.approved)
+    return data.matches(
+      latest(event), now: utc, blocked: profile.blocked, approved: profile.approved)
   }
   func candidates(_ event: Event, avoid: Channel? = nil, holding: String = "") -> [Channel] {
     func score(_ c: Channel) -> Double {
@@ -330,7 +457,7 @@ import SwiftUI
     expanded = nil
   }
   func restore() {
-    let list = profile.saved.compactMap { id in data.events.first { $0.id == id && $0.current(utc) }
+    let list = profile.saved.compactMap { id in listings.first { $0.id == id && $0.current(utc) }
     }
     if list.isEmpty {
       notice = "Saved events are unavailable"

@@ -673,5 +673,73 @@
     "tag": "0.13.9",
     "commit": "6b2d39dcc390293d51c9c0d2bbcd650f4bcbfdce",
     "mode": "Windows bootstrap"
+  },
+  {
+    "url": "https://github.com/Tundrak/IPTV-Italia",
+    "commit": "de3b2beec404957c29ae6a4bd8acba8aab216d7c",
+    "retrieved": "2026-12-13T00:45:31.158432+00:00",
+    "license": "No repository license identified",
+    "mode": "runtime catalog lookup only",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "validation": "Live playlist inspection and Swift discovery sample",
+    "reviewFiles": [
+      "README.md"
+    ],
+    "dependentPaths": [
+      "Sources/Deck/Discovery.swift"
+    ]
+  },
+  {
+    "url": "https://github.com/Free-TV/IPTV",
+    "commit": "0aa868ddc3aee4e4401eee93a42c4e9978b56663",
+    "retrieved": "2026-12-13T00:45:31.158468+00:00",
+    "license": "No repository license identified",
+    "mode": "runtime catalog lookup only",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "validation": "Live playlist inspection and Swift discovery sample",
+    "reviewFiles": [
+      "README.md"
+    ],
+    "dependentPaths": [
+      "Sources/Deck/Discovery.swift"
+    ]
+  },
+  {
+    "url": "https://github.com/LaQuay/TDTChannels",
+    "commit": "8d97049bbc50388c090f19a7953577322b58bc4a",
+    "retrieved": "2026-12-13T00:45:31.158486+00:00",
+    "license": "Apache-2.0",
+    "mode": "runtime catalog lookup only",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "validation": "Live playlist inspection and Swift discovery sample",
+    "reviewFiles": [
+      "README.md"
+    ],
+    "dependentPaths": [
+      "Sources/Deck/Discovery.swift"
+    ]
+  },
+  {
+    "url": "https://github.com/jnk22/kodinerds-iptv",
+    "commit": "28f067dd9606a403cce3d8b8710f2af2dd4362ff",
+    "retrieved": "2026-12-13T00:45:31.158523+00:00",
+    "license": "No repository license identified",
+    "mode": "runtime catalog lookup only",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "validation": "Live playlist inspection and Swift discovery sample",
+    "reviewFiles": [
+      "README.md"
+    ],
+    "dependentPaths": [
+      "Sources/Deck/Discovery.swift"
+    ]
   }
 ]

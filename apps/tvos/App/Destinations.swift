@@ -16,21 +16,33 @@ struct Leagues: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 20) {
           Text(selected).font(.largeTitle.bold())
+          if selected == "NFL" { RedZoneButton().padding(.horizontal, 24) }
           TextField("Competition, conference, round or team", text: $filter)
-          let rows = deck.data.events.filter {
+          let rows = deck.listings.filter {
             $0.section == selected
               && (filter.isEmpty
                 || [$0.title, $0.stage, $0.division, $0.league].joined(separator: " ")
                   .localizedCaseInsensitiveContains(filter))
           }
-          if rows.isEmpty {
+          if deck.missingSchedules.contains(selected) {
+            Label(
+              "\(selected) schedule unavailable • Showing saved listings and guide data",
+              systemImage: "wifi.exclamationmark"
+            )
+            .font(.caption)
+          } else if rows.isEmpty {
             Text(
-              deck.data.events.isEmpty
+              deck.listings.isEmpty
                 ? "Schedule unavailable"
-                : deck.data.events.contains(where: { $0.section == selected })
+                : deck.listings.contains(where: { $0.section == selected })
                   ? "No events scheduled" : "Not covered by this data provider")
           }
-          EventRail(title: "On now & upcoming", events: rows.filter { $0.end > deck.now })
+          EventRail(
+            title: "Live Now",
+            events: deck.data.liveListings(rows, at: deck.now, favorite: deck.favorite))
+          EventRail(
+            title: "Upcoming & schedule",
+            events: rows.filter { $0.end > deck.now && !$0.current(deck.now) })
           ChannelRail(
             title: "Channels",
             channels: deck.data.channels.filter {
@@ -139,8 +151,8 @@ struct Library: View {
         }
         EventRail(
           title: "Reminders",
-          events: deck.data.events.filter { deck.profile.reminders.contains($0.id) })
-        EventRail(title: "Favorites", events: deck.data.events.filter { deck.favorite($0) })
+          events: deck.listings.filter { deck.profile.reminders.contains($0.id) })
+        EventRail(title: "Favorites", events: deck.listings.filter { deck.favorite($0) })
         ChannelRail(
           title: "Personal channels", channels: deck.data.channels.filter { $0.kind == "tunarr" })
         ChannelRail(
@@ -159,9 +171,14 @@ struct Search: View {
   var body: some View {
     ScrollView {
       TextField("Find a team, event or channel", text: $query).padding(40)
+      if !query.clean.isEmpty
+        && "nflredzone".contains(query.norm.replacingOccurrences(of: " ", with: ""))
+      {
+        RedZoneButton().padding(.horizontal, 40)
+      }
       EventRail(
         title: "Events",
-        events: deck.data.events.filter {
+        events: deck.listings.filter {
           !query.isEmpty && $0.title.localizedCaseInsensitiveContains(query)
         })
       ChannelRail(
@@ -251,7 +268,7 @@ struct Settings: View {
           Toggle("Find public sports automatically", isOn: $deck.autoFind)
             .onChange(of: deck.autoFind) { _, _ in Task { await deck.refresh() } }
           Text(
-            "Fetches public channel listings and available U.S. guide data. Coverage varies by region."
+            "Fetches public channels, U.S. guide data and ESPN’s NBA and NFL schedules. A listing doesn’t guarantee a feed."
           ).font(.caption)
           Toggle("Hide spoilers", isOn: $deck.profile.spoilers)
           Toggle("Synthetic demo", isOn: $deck.profile.demo).onChange(of: deck.profile.demo) {

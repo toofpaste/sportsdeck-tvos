@@ -35,6 +35,8 @@ def event(channel, title, category, start, end, detail="", **kwargs):
         "commentary": "commentary",
     }
     coverage = next((k for k, v in labels.items() if v in desc), "full")
+    if coverage == "full" and re.search(r"\bred ?zone\b", desc):
+        coverage = "whiparound"
     result = dict(
         id=identity((channel, start, title, detail)),
         title=text,

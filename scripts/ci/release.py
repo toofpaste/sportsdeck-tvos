@@ -130,7 +130,7 @@ def publish():
     notes = Path("release.md")
     notes.write_text(f"""SportsDeck {version} for Apple TV • tvOS 18 or later
 
-Download **{ipa.name}** for your external signer. This device build is unsigned. Install the hub on Windows for phone setup, server integrations and web video. Public sports discovery runs on the TV without the hub.
+Download **{ipa.name}** for your external signer. This device build is unsigned. Install the hub on Windows for phone setup, server integrations and web video. Public sports discovery and NBA/NFL schedules run on the TV without the hub. Find NFL RedZone under Sports → NFL. A compatible authorized feed is required for in-app playback.
 
 This is a development build. Physical playback, signing and third-party servers still need validation. Read [setup]({url}/blob/{sha}/SETUP.md) and the [integration matrix]({url}/blob/{sha}/docs/INTEGRATIONS.md) before installing.
 

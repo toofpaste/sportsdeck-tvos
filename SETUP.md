@@ -6,6 +6,12 @@
 4. Move across the cards. Select a current event to watch it, or go up to **Details & feeds** for source selection, recording and reminders. Use **Add game** in playback, then select another channel or event. Select a tile for sound, captions and recovery controls. Back returns to browsing. **Stop Playback** releases the sessions.
 5. For additional sources use **Settings → Direct sources** or install the companion. Try Settings → Synthetic demo for four offline test patterns.
 
+## NBA, NFL and RedZone
+
+Leave **Find public sports automatically** on. The TV checks NBA and NFL schedules even if your playlists are empty. In **Live Now** or **Sports**, select **Where to watch** for broadcasters, potential local channels and the official league page. Look for **Watch on NBA.com** to scan a game-specific Watch link. Access may require an account. External pages may reveal scores.
+
+Open **Sports → NFL → NFL RedZone** any day or use the Home shortcut around the Sunday afternoon slate. SportsDeck looks for a RedZone station or an on-air RedZone program. Choose **Watch RedZone** or **Add to multiview**. A channel without guide data is marked unconfirmed. If missing, connect your provider or choose **Add feed** and enter an authorized HTTPS media link. Use the NFL app for NFL+ Premium. A subscription page cannot be used as an HLS link.
+
 ## Pair the optional Windows companion
 
 Extract the entire SportsDeck-Hub ZIP on a trusted Windows x64 PC. Verify its SHA-256 first. If Windows marked the downloaded archive as blocked, use Properties → Unblock on the verified ZIP before extracting. In PowerShell, from the extracted folder, run the following with **your PC's private LAN IPv4 address** in place of the example.

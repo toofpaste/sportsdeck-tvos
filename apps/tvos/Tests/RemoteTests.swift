@@ -33,4 +33,29 @@ final class RemoteTests: XCTestCase {
     remote.press(.right)
     XCTAssertTrue(app.buttons.count > 0)
   }
+
+  func testUnmatchedNBAOnHome() {
+    let app = XCUIApplication()
+    app.launchArguments = ["--demo", "--empty-nba-guide"]
+    app.launch()
+    XCTAssertTrue(
+      app.staticTexts["North Stars at City Waves"].firstMatch.waitForExistence(timeout: 20))
+    let action = app.buttons["primary-watch"]
+    XCTAssertTrue(action.waitForExistence(timeout: 6))
+    XCTAssertTrue(action.label.contains("Where to watch"))
+    let remote = XCUIRemote.shared
+    if !action.hasFocus { remote.press(.down) }
+    XCTAssertTrue(action.hasFocus)
+    remote.press(.select)
+    XCTAssertTrue(app.buttons["Connect provider"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.staticTexts["No playable source available"].firstMatch.exists)
+    XCTAssertTrue(app.buttons["Official NBA viewing options"].exists)
+    XCTAssertFalse(app.buttons["Watch Best Source"].exists)
+    let capture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    capture.name = "Schedule-without-feed"
+    capture.lifetime = .keepAlways
+    add(capture)
+    remote.press(.menu)
+    XCTAssertTrue(action.waitForExistence(timeout: 5))
+  }
 }

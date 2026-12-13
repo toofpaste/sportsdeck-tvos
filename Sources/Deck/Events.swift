@@ -37,8 +37,13 @@ struct Event: Codable, Identifiable, Hashable {
   var coverage: Coverage = .full
   var participants: [String] = [], stage = "", division = "", external = "", status = "",
     sport = "", updated: Double = 0
+  var board: GameListing? = nil
   func current(_ now: Double) -> Bool {
-    start <= now && end > now && !["postponed", "cancelled", "final"].contains(status.lowercased())
+    if board != nil {
+      return status == "live" && now - updated < 600 && updated <= now + 300 && end > now
+    }
+    return start <= now && end > now
+      && !["postponed", "cancelled", "final"].contains(status.lowercased())
   }
   var section: String {
     sports.first { $0.norm == league.norm } ?? sports.first { $0.norm == sport.norm }
@@ -46,6 +51,7 @@ struct Event: Codable, Identifiable, Hashable {
   }
   func label(_ hidden: Bool) -> String {
     if !hidden || coverage == .demo { return title }
+    if coverage == .whiparound && RedZone.program(self) { return "NFL RedZone" }
     if coverage == .full
       && title.range(
         of:
@@ -64,7 +70,13 @@ struct Event: Codable, Identifiable, Hashable {
         ["cancelled", "postponed", "final"].contains($0)
       }),
       other.updated == 0 || (now - other.updated <= 21600 && other.updated <= now + 300),
-      abs(start - other.start) <= 1800, stage.norm == other.stage.norm,
+      abs(start - other.start) <= 1800
+    else { return .unverified }
+    if board != nil {
+      guard current(now) else { return .unverified }
+      return scheduleMatch(other, aliases: aliases)
+    }
+    guard stage.norm == other.stage.norm,
       division.norm == other.division.norm,
       sport.isEmpty || other.sport.isEmpty || sport.norm == other.sport.norm
     else { return .unverified }
@@ -115,7 +127,8 @@ struct Event: Codable, Identifiable, Hashable {
     let words = (title + " " + category + " " + detail).norm
     let markers: [(String, Coverage)] = [
       ("highlight", .highlights), ("replay", .replay), ("encore", .replay), ("featured", .featured),
-      ("whip", .whiparound), ("redzone", .whiparound), ("commentary", .commentary),
+      ("whip", .whiparound), ("redzone", .whiparound), ("red zone", .whiparound),
+      ("commentary", .commentary),
       ("alternate", .alternate),
     ]
     let coverage = markers.first { words.contains($0.0) }?.1 ?? .full
@@ -141,6 +154,11 @@ struct Catalog: Codable {
       }
       let rank = event.confidence(in: other, now: now, aliases: aliases)
       if rank >= .probable {
+        if event.coverage == .full && (RedZone.station(source) || RedZone.program(other)) {
+          continue
+        }
+        if RedZone.program(event) && !RedZone.program(other) { continue }
+
         let actual: Confidence = approved.contains(event.id + "/" + other.id) ? .explicit : rank
         if actual > (found[source.id]?.1 ?? .unverified) { found[source.id] = (source, actual) }
       }

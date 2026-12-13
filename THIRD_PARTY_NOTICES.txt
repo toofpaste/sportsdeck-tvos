@@ -9,3 +9,9 @@ Optional upstream servers, yt-dlp and pyatv run separately. Their licenses and
 project links are recorded in upstreams.lock.json. Dependencies are installed
 from their own distributions, which include applicable license material.
 The SportsDeck stadium is original procedural artwork in scripts/stadium.mjs.
+
+SportsDeck queries Free-TV/IPTV, TDTChannels (LaQuay, Apache-2.0), Kodinerds
+and IPTV Italia at runtime. Use these listings for personal viewing subject
+to provider terms and broadcast rights. Schedules and Watch links come from
+ESPN and NBA.com. No streams, schedules or provider credentials are bundled.
+See upstreams.lock.json for the inspected catalog revisions.

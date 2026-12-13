@@ -93,6 +93,27 @@ struct Tracker {
   }
 }
 enum Playlist {
+  static func declaredGuide(_ text: String, base: URL) -> URL? {
+    guard base.scheme == "https",
+      let first = text.prefix(8192).split(whereSeparator: \.isNewline).first,
+      first.hasPrefix("#EXTM3U")
+    else { return nil }
+    let header = String(first)
+    for key in ["x-tvg-url", "url-tvg"] {
+      guard let prefix = header.range(of: " " + key + "=\"", options: .caseInsensitive) else {
+        continue
+      }
+      let tail = header[prefix.upperBound...]
+      guard let end = tail.firstIndex(of: "\"") else { continue }
+      for raw in tail[..<end].split(separator: ",") {
+        guard let url = mediaURL(String(raw).clean, base: base), url.scheme == "https",
+          url.host?.lowercased() == base.host?.lowercased(), url.port == base.port
+        else { continue }
+        return url
+      }
+    }
+    return nil
+  }
   static func parse(_ text: String, account: String, base: URL?, limit: Int = 1) throws -> [Channel]
   {
     if text.contains("#EXT-X-TARGETDURATION:") || text.contains("#EXT-X-STREAM-INF:") {
@@ -184,6 +205,7 @@ final class XMLGuide: NSObject, XMLParserDelegate {
     _ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
     qualifiedName: String?, attributes attributeDict: [String: String]
   ) {
+    if elementName == "previously-shown" { fields["replay"] = "true" }
     if elementName == "programme" {
       attrs = attributeDict
       fields = [:]
@@ -212,6 +234,7 @@ final class XMLGuide: NSObject, XMLParserDelegate {
         start: start, end: end, now: now,
         detail: [fields["sub-title"], fields["episode-num"]].compactMap { $0 }.joined(
           separator: " "))
+      if fields["replay"] != nil { event.coverage = .replay }
       if channel.kind == "tunarr" { event.coverage = .personal }
       events.append(event)
       if events.count > 50000 {

@@ -3,7 +3,9 @@
 | Feature | Implemented path | Evidence and limits |
 |---|---|---|
 | tvOS playback | SwiftUI and AVPlayer, four tiles, audio owner, source picker, recovery, library | Device-target compilation and simulator launch. No physical playback test. Requires AVPlayer-compatible media, normally HLS, MP4 or M4V. No generic raw MPEG-TS or DRM support. |
-| Automatic discovery | iptv-org sports M3U, regional ordering, published U.S. XMLTV guide, refresh and cache | Live catalog and guide parsed on Linux. 307 HTTPS candidates at retrieval. Links can expire, fail or be geo-restricted. No continuous station scanning. |
+| Automatic discovery | Seven public playlists, U.S. affiliates, XMLTV and same-origin direct playlist guide discovery | 458 distinct HTTPS candidates in a Linux sample. Links can expire, fail or be geo-restricted. No continuous station scanning. |
+| NBA and NFL schedules | ESPN scoreboard, NBA.com card data, broadcaster and channel suggestions, official viewing QR links | Live response parsing and synthetic matching checks. Public formats may change. Links open outside SportsDeck. |
+| NFL RedZone | Dedicated live program, channel or guide-ID selection, direct URL and multiview | Fixture tested. No public RedZone feed found during validation. NFL+ playback requires the official service. |
 | Direct | Stream URL, M3U, XMLTV including gzip, Xtream player_api and HLS | Synthetic parser tests. Real Xtream account untested. Basic catch-up metadata retained, no general timeshift URL synthesis. |
 | Hub | Phone setup, uploads, aliases, server subscriptions, relayed Range and HLS requests, leases and revocation | Browser and fault fixtures. The hub must stay up to relay its sources. |
 | Dispatcharr | Version query, channels, EPG crosswalk, HLS proxy, recording list, schedule with padding, cancel and stop, playback endpoint | Synthetic grid and conflict tests. Needs API key and HLS-capable server. Only first page for large catalogs. Server decides disk availability. Completed MKV requires a compatible playback route. |

@@ -95,12 +95,16 @@ struct Source: Identifiable, Codable {
       if epg == nil { epg = try api("xmltv.php") }
     default:
       let data = try await fetch(base)
-      channels = try Playlist.parse(
-        String(decoding: expand(data), as: UTF8.self), account: id, base: base, limit: limit)
+      let text = String(decoding: try expand(data), as: UTF8.self)
+      channels = try Playlist.parse(text, account: id, base: base, limit: limit)
+      if epg == nil { epg = Playlist.declaredGuide(text, base: base) }
     }
     guard !channels.isEmpty else { throw SourceError.invalid }
     var events = [Event]()
-    if let epg { events = try XMLGuide(channels, now: utc).read(await fetch(epg)) }
+    if let epg {
+      // An optional guide outage shouldn't remove every working playback URL.
+      events = (try? XMLGuide(channels, now: utc).read(await fetch(epg))) ?? []
+    }
     return Catalog(channels: channels, events: events)
   }
 }
@@ -111,10 +115,14 @@ final class NoRedirect: NSObject, URLSessionTaskDelegate {
     completionHandler: @escaping (URLRequest?) -> Void
   ) { completionHandler(nil) }
 }
-func fetch(_ url: URL, token: String = "", body: [String: String]? = nil, limit: Int = 24_000_000)
+func fetch(
+  _ url: URL, token: String = "", body: [String: String]? = nil, limit: Int = 24_000_000,
+  timeout: Double = 20
+)
   async throws -> Data
 {
-  var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+  var req = URLRequest(
+    url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
   if !token.isEmpty { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
   if let body {
     req.httpMethod = "POST"
@@ -189,10 +197,38 @@ actor PublicSports {
   func refresh() async throws -> Catalog {
     if validUntil > utc { return catalog }
     if let refreshTask { return try await refreshTask.value }
+    let previous = catalog.channels
     let task = Task { () throws -> Catalog in
-      let data = try await fetch(Discovery.playlist, limit: 2_000_000)
-      let channels = try Discovery.channels(
-        String(decoding: data, as: UTF8.self), region: Locale.current.region?.identifier ?? "US")
+      let region = Locale.current.region?.identifier ?? "US"
+      let parts = await withTaskGroup(of: (Discovery.Directory, [Channel]).self) { group in
+        var results = [Discovery.Directory: [Channel]]()
+        var pending = Discovery.Directory.allCases.makeIterator()
+        func next() {
+          guard let directory = pending.next() else { return }
+          group.addTask {
+            do {
+              let data = try await fetch(directory.address, limit: 5_000_000, timeout: 9)
+              return (
+                directory,
+                try Discovery.channels(
+                  String(decoding: data, as: UTF8.self), region: region, directory: directory)
+              )
+            } catch { return (directory, []) }
+          }
+        }
+        for _ in 0..<3 { next() }
+        for await (key, rows) in group {
+          results[key] = rows
+          next()
+        }
+        return results
+      }
+      guard parts.values.contains(where: { !$0.isEmpty }) else { throw SourceError.unavailable }
+      var complete = parts
+      for directory in Discovery.Directory.allCases where parts[directory]?.isEmpty == true {
+        complete[directory] = previous.filter { $0.group == directory.label }
+      }
+      let channels = Discovery.combine(complete, region: region)
       guard !channels.isEmpty else { throw SourceError.invalid }
       return Catalog(channels: channels)
     }
