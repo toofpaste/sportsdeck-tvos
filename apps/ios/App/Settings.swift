@@ -9,6 +9,9 @@ struct Settings: View {
   @EnvironmentObject var routes: Routes
   var body: some View {
     Form {
+      Section("StreamEast Premium") {
+        PremiumButton(settings: true)
+      }
       Section("Sources") {
         Toggle("Find public sports automatically", isOn: $deck.autoFind)
           .onChange(of: deck.autoFind) { _, _ in Task { await deck.refresh() } }

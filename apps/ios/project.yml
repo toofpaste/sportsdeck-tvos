@@ -16,6 +16,10 @@ targets:
     platform: iOS
     sources:
       - App
+      - path: ../Premium
+        excludes: [StreamEast.js]
+      - path: ../Premium/StreamEast.js
+        buildPhase: resources
       - ../../Sources/Deck
       - ../../THIRD_PARTY_NOTICES.txt
       # Compile only the shared model, AVPlayer coordinator and original artwork.
@@ -35,7 +39,7 @@ targets:
       base:
         TARGETED_DEVICE_FAMILY: '1'
         PRODUCT_BUNDLE_IDENTIFIER: tv.sportsdeck.iphone
-        SWIFT_OBJC_BRIDGING_HEADER: ../tvos/App/MatchBridge.h
+        SWIFT_OBJC_BRIDGING_HEADER: App/PhoneBridge.h
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_INCLUDE_PATHS: "$(SRCROOT)/../../Sources/CZlib"
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
@@ -43,9 +47,6 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: SportsDeck
-        WKAppBoundDomains:
-          - toofpaste.github.io
-          - embedse.com
         UILaunchScreen: {}
         UIStatusBarHidden: true
         UISupportedInterfaceOrientations:

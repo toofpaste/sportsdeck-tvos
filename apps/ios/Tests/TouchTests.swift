@@ -122,3 +122,31 @@ extension TouchTests {
     XCTAssertTrue(app.buttons["web-watch"].waitForExistence(timeout: 8))
   }
 }
+
+extension TouchTests {
+  func testPremiumApprovalAndFeeds() {
+    launch()
+    tap("Settings")
+    tap("premium-open")
+    XCTAssertTrue(
+      app.staticTexts["premium-code"].waitForExistence(timeout: 15), app.debugDescription)
+    XCTAssertTrue(app.buttons["New code"].exists)
+    capture("iPhone-Premium")
+    tap("Close Premium")
+    app.terminate()
+    launch(["--premium-linked"])
+    tap("Settings")
+    tap("premium-open")
+    tap("premium-game")
+    XCTAssertTrue(app.buttons["premium-feed"].waitForExistence(timeout: 10), app.debugDescription)
+    capture("iPhone-PremiumFeeds")
+    tap("Close Premium")
+    tap("Switch website")
+    XCTAssertTrue(app.buttons["site-v2.streameast.ph"].waitForExistence(timeout: 6))
+    tap("site-streameast.ph")
+    XCTAssertTrue(app.buttons["premium-game"].waitForExistence(timeout: 10))
+    tap("premium-signout")
+    tap("Sign out")
+    XCTAssertTrue(app.buttons["premium-open"].waitForExistence(timeout: 10))
+  }
+}

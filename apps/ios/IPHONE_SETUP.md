@@ -1,5 +1,13 @@
 # SportsDeck for iPhone
 
+## StreamEast Premium
+
+Open **Settings → StreamEast Premium → Sign in with Google**. Tap **Open StreamEast**. Choose **Continue with Google** in your browser, enter the six characters shown in SportsDeck under **QR Sign In**, and switch back to SportsDeck. You can also open the activation page on another device. Use the Google account with an active membership. If a code expires, request a new one. Approve only your own device at [StreamEast activation](https://auth.streamea.st/activate).
+
+Choose **StreamEast Premium** on a game or NFL RedZone. Pick a feed from the website’s Premium list. When the game cannot be matched uniquely, choose from the live games. The regular **Watch StreamEast** button still uses the public EmbedSE player. Premium web playback is single-view. The site controls playback and access.
+
+The globe switches between the supplied mirrors and their v2 hosts. **Sign out** clears this app’s StreamEast website data on this device. Each app needs its own approval. Manage other devices on the [StreamEast account page](https://auth.streamea.st/my-account/). If the web player cannot play a feed, the provider also supports adding a personal **M3U + HLS** link in Direct sources. Keep that link private.
+
 ## Install
 
 1. Open [Releases](https://github.com/toofpaste/sportsdeck-tvos/releases) and choose **SportsDeck for iPhone**. Download the file ending in **-ios-unsigned.ipa** and SHA256SUMS. Compare the file hash with Get-FileHash in PowerShell or shasum -a 256 on a Mac.

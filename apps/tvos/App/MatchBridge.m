@@ -19,7 +19,6 @@
 @protocol MatchConfig <NSObject>
 @property(nonatomic) BOOL allowsInlineMediaPlayback;
 @property(nonatomic) NSUInteger mediaTypesRequiringUserActionForPlayback;
-@property(nonatomic) BOOL limitsNavigationsToAppBoundDomains;
 @property(nonatomic, readonly) id userContentController;
 @end
 @protocol MatchScript
@@ -53,6 +52,20 @@
         done(allowed ? 1 : 0);
     } @catch (NSException *exception) { done(0); }
 }
+// Also check the final URL after redirects. WebKit's global ten-domain list
+// cannot represent all Premium mirrors. This surface is still wrapper-only.
+- (void)webView:(id)web decidePolicyForNavigationResponse:(id)navigation decisionHandler:(void (^)(NSInteger))done {
+    BOOL allowed = NO;
+    @try {
+        NSURLResponse *response = [navigation valueForKey:@"response"];
+        NSURL *url = response.URL;
+        BOOL main = [[navigation valueForKey:@"forMainFrame"] boolValue];
+        allowed = main ? ([url isEqual:self.page] || [url.absoluteString isEqual:@"https://toofpaste.github.io/sportsdeck-tvos/"])
+            : [@[@"https", @"about", @"blob", @"data"] containsObject:url.scheme.lowercaseString];
+        if (main && !allowed) self.failure = @"unavailable";
+    } @catch (NSException *exception) { self.failure = @"unavailable"; }
+    done(allowed ? 1 : 0);
+}
 - (void)webView:(id)web didFailProvisionalNavigation:(id)navigation withError:(NSError *)error {
     if (error.code != NSURLErrorCancelled) self.failure = @"unavailable";
 }
@@ -83,9 +96,6 @@ UIView *MatchViewCreate(NSURL *url) {
 #endif
         if (!viewType || !configType || ![viewType isSubclassOfClass:UIView.class]) return nil;
         id<MatchConfig> config = [configType new];
-        if ([config respondsToSelector:@selector(setLimitsNavigationsToAppBoundDomains:)]) {
-            config.limitsNavigationsToAppBoundDomains = YES;
-        }
         config.allowsInlineMediaPlayback = YES;
         config.mediaTypesRequiringUserActionForPlayback = 0;
 #if TARGET_OS_TV

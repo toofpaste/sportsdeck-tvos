@@ -54,6 +54,7 @@ struct RedZonePicker: View {
       VStack(alignment: .leading, spacing: 14) {
 
         Text("Sunday afternoon • Whip-around coverage").foregroundStyle(Color.sea)
+        if !deck.adding { PremiumButton(redZone: true) }
         if let zone = deck.webZone {
           WebFeedButton(match: zone)
           Text("NFL RedZone • " + zone.serverSummary).font(.caption)
