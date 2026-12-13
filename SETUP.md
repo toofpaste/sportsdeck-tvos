@@ -14,7 +14,11 @@ The Apple TV player starts in **Mobile** mode to request the iPhone layout. This
 
 In Apple TV mode, compatible players that use Hls.js can play a direct HTTPS playlist through WebKit’s built-in HLS decoder when Media Source playback is unsupported. This requires a player that exposes the standard Hls.js interface. Streams that require custom loading, a license or other browser features may still fail.
 
-Press Play/Pause to control video and Back to show hidden controls. If the feed still fails, choose **Servers** or **Watch matched TV feed** when an eligible native source exists. **Open on phone** displays a QR code for that game in Safari. You can also open the game in SportsDeck for iPhone. From your iPhone try AirPlay or Control Center → Screen Mirroring and select this Apple TV. The provider, network and device determine whether sharing is available.
+Press the center of the Siri Remote to show the controls. Use **Mute** or **Unmute** to change sound and **Fullscreen** to hide the controls and expand the picture. Press the center, an arrow or Back to bring the controls back. Press Back again to leave. Play/Pause works in either view.
+
+SportsDeck requests sound after playback begins. If the website requires a separate press, select **Unmute**. Your mute choice carries over when switching servers in the same game. The next game starts with sound requested again. Fullscreen keeps the original aspect ratio, so some broadcasts can have black bars.
+
+If the feed still fails, choose **Servers** or **Watch matched TV feed** when an eligible native source exists. The **Open on phone** QR button displays a QR code for that game in Safari. You can also open the game in SportsDeck for iPhone. From your iPhone try AirPlay or Control Center → Screen Mirroring and select this Apple TV. The provider, network and device determine whether sharing is available.
 
 A webpage cannot be added to the native multiview grid. **Recently checked HLS feeds** means the device read a live media playlist on the current network. Decoding and geographic availability can still vary.
 

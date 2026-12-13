@@ -389,6 +389,7 @@ private struct MatchPlayer: View {
     }
     #if os(tvOS)
       observedMute = nil
+      var awaitingSound = true
       let created = MatchViewCreate(link, attempt.mode == .mobile, wantsMute)
     #else
       let created = MatchViewCreate(link)
@@ -436,14 +437,20 @@ private struct MatchPlayer: View {
         message = "Playing"
         if !attempt.started {
           _ = attempt.observe(state)
-          #if os(tvOS)
-            if !choosing && !showModes && !handoff && (observedMute != true || wantsMute) {
-              controls = false
-            }
-          #else
+          #if !os(tvOS)
             controls = false
           #endif
         }
+        #if os(tvOS)
+          // The provider can announce playback before WebKit reports its mute state.
+          // Keep Unmute in reach if the first attempt at audible playback was blocked.
+          if awaitingSound, let observedMute {
+            awaitingSound = false
+            if !choosing && !showModes && !handoff && (!observedMute || wantsMute) {
+              controls = false
+            }
+          }
+        #endif
       case "unavailable", "ended":
         controls = true
         message = state == "ended" ? "Game ended" : "Feed unavailable • Choose another server"

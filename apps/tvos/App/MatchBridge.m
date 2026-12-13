@@ -11,6 +11,10 @@
 
 // tvOS has no public WKWebView SDK. Resolve the same interfaces at runtime there,
 // and fall back to the phone handoff when that runtime is missing.
+@protocol MatchWorld <NSObject>
++ (id)pageWorld;
+@end
+
 @protocol MatchWeb <NSObject>
 @property(nonatomic, weak) id navigationDelegate;
 @property(nonatomic, readonly) NSString *title;
@@ -19,6 +23,8 @@
 - (instancetype)initWithFrame:(CGRect)frame configuration:(id)configuration;
 - (id)loadRequest:(NSURLRequest *)request;
 - (void)stopLoading;
+- (void)evaluateJavaScript:(NSString *)script inFrame:(id)frame inContentWorld:(id)world
+         completionHandler:(void (^)(id, NSError *))done;
 - (void)evaluateJavaScript:(NSString *)script completionHandler:(void (^)(id, NSError *))done;
 @end
 @protocol MatchPreferences <NSObject>
@@ -41,6 +47,8 @@
 @interface MatchSurface : UIView
 @property(nonatomic,strong) UIView<MatchWeb> *web;
 @property(nonatomic,strong) NSURL *page;
+@property(nonatomic,strong) id playerFrame;
+@property(nonatomic) NSUInteger audioRevision;
 @property(nonatomic,copy) NSString *failure;
 @property(nonatomic,copy) NSString *capabilities;
 @end
@@ -62,6 +70,13 @@
         BOOL main = [[target valueForKey:@"mainFrame"] boolValue];
         BOOL allowed = main ? ([url isEqual:self.page] || [url.absoluteString isEqual:@"https://toofpaste.github.io/sportsdeck-tvos/"])
           : [@[@"https", @"about", @"blob", @"data"] containsObject:url.scheme.lowercaseString];
+#if TARGET_OS_TV
+        if (main) self.playerFrame = nil;
+        else if (allowed && self.page.fragment.length &&
+                 [url.absoluteString isEqualToString:[@"https://embedse.com/m/" stringByAppendingString:self.page.fragment]]) {
+            self.playerFrame = target;
+        }
+#endif
         done(allowed ? 1 : 0);
     } @catch (NSException *exception) { done(0); }
 }
@@ -242,7 +257,29 @@ static void TVCommand(UIView *view, NSString *script) {
 }
 
 void MatchViewSetMuted(UIView *view, BOOL muted) {
-    TVCommand(view, muted ? @"window.deckTV?.('deck-mute')" : @"window.deckTV?.('deck-unmute')");
+    MatchSurface *surface = (MatchSurface *)view;
+    NSUInteger revision = ++surface.audioRevision;
+    // Deliver a real Unmute press directly to the game frame when possible.
+    // A cross-frame postMessage may lose the original user interaction.
+    if (!muted && surface.playerFrame) {
+        @try {
+            Class<MatchWorld> world = NSClassFromString(@"WKContentWorld");
+            if ([world respondsToSelector:@selector(pageWorld)] &&
+                [surface.web respondsToSelector:@selector(evaluateJavaScript:inFrame:inContentWorld:completionHandler:)]) {
+                __weak MatchSurface *owner = surface;
+                [surface.web evaluateJavaScript:
+                    @"location.origin==='https://embedse.com' && parent===top && window!==top && window.deckTVUnmute?.()"
+                    inFrame:surface.playerFrame inContentWorld:[world pageWorld]
+                    completionHandler:^(id result, NSError *error) {
+                        MatchSurface *current = owner;
+                        if (current.web && current.audioRevision == revision && ![result isEqual:@YES])
+                            TVCommand(current, @"window.deckTV?.('deck-unmute')");
+                    }];
+                return;
+            }
+        } @catch (NSException *exception) {}
+    }
+    TVCommand(surface, muted ? @"window.deckTV?.('deck-mute')" : @"window.deckTV?.('deck-unmute')");
 }
 
 void MatchViewSetFullscreen(UIView *view, BOOL fullscreen) {
@@ -275,6 +312,7 @@ void MatchViewToggle(UIView *view) {
 void MatchViewClose(UIView *view) {
     @try {
         MatchSurface *surface = (MatchSurface *)view;
+        surface.playerFrame = nil;
         surface.web.navigationDelegate = nil;
         [surface.web stopLoading];
         [surface.web removeFromSuperview];

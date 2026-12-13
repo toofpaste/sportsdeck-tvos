@@ -203,3 +203,125 @@ test("Late attachment listeners can start a feed and cancelled players stay stop
     assert.equal(v.src, cancel ? undefined : "https://example.org/live.m3u8");
   }
 });
+
+function movie() {
+  const properties = new Map();
+  const style = {
+    getPropertyValue: key => properties.get(key)?.[0] || "",
+    getPropertyPriority: key => properties.get(key)?.[1] || "",
+    setProperty: (key, value, priority = "") => properties.set(key, [value, priority]),
+  };
+  style.setProperty("width", "320px", "important");
+  return {style, muted:true, volume:0, videoWidth:640, readyState:4, paused:false};
+}
+
+test("Muted autoplay gets sound, then a manual mute survives startup and video replacement", () => {
+  const v = viewer();
+  const first = movie();
+  v.player.querySelectorAll = () => [first];
+  v.handlers.playing({target:first});
+  assert.equal(first.muted, false);
+  assert.equal(first.volume, 1);
+  assert.equal(v.top.deckTV("status"), "sound");
+  v.top.deckTV("deck-mute");
+  v.handlers.settle();
+  assert.equal(first.muted, true);
+  const second = movie();
+  second.muted = false;
+  second.volume = 0.5;
+  v.player.querySelectorAll = () => [second];
+  v.handlers.loadedmetadata({target:second});
+  v.handlers.playing({target:second});
+  assert.equal(second.muted, true);
+  assert.equal(v.top.deckTV("status"), "muted");
+  v.top.deckTV("deck-unmute");
+  assert.equal(second.muted, false);
+  assert.equal(second.volume, 0.5);
+  assert.equal(v.top.deckTV("status"), "sound");
+  second.muted = true;
+  v.handlers.volumechange({target:second});
+  assert.equal(v.top.deckTV("status"), "muted");
+});
+
+test("Fullscreen fills the video viewport and restores the original inline styles", () => {
+  const v = viewer();
+  const first = movie();
+  v.top.deckTV("deck-full");
+  v.player.querySelectorAll = () => [first];
+  v.handlers.playing({target:first});
+  assert.equal(first.style.getPropertyValue("width"), "100vw");
+  assert.equal(first.style.getPropertyValue("height"), "100vh");
+  assert.equal(first.style.getPropertyValue("object-fit"), "contain");
+  const second = movie();
+  v.player.querySelectorAll = () => [second];
+  v.handlers.playing({target:second});
+  assert.equal(first.style.getPropertyValue("width"), "320px");
+  assert.equal(first.style.getPropertyPriority("width"), "important");
+  assert.equal(second.style.getPropertyValue("width"), "100vw");
+  v.top.deckTV("deck-inline");
+  assert.equal(second.style.getPropertyValue("width"), "320px");
+  assert.equal(second.style.getPropertyValue("position"), "");
+});
+
+test("Only control the playing video and ignore commands and reports from other windows", () => {
+  const v = viewer();
+  const spare = movie(), playing = movie();
+  spare.paused = true;
+  v.player.querySelectorAll = () => [spare,playing];
+  v.toggle({origin:home, source:{}, data:"deck-unmute"});
+  v.toggle({origin:site, source:v.top, data:"deck-full"});
+  assert.equal(playing.muted,true);
+  assert.equal(playing.style.getPropertyValue("width"),"320px");
+  v.top.deckTV("deck-unmute");
+  assert.equal(playing.muted,false);
+  assert.equal(spare.muted,true);
+  v.send({origin:site,source:{},data:"deck-muted"});
+  v.send({origin:"https://invalid.example",source:v.frame.contentWindow,data:"deck-muted"});
+  assert.equal(v.top.deckTV("status"),"sound");
+});
+
+test("If automatic sound pauses playback, stay muted until a direct Unmute press", async () => {
+  const v = viewer();
+  const media = movie();
+  let silent = true;
+  let allowed = false;
+  let requests = 0;
+  Object.defineProperty(media, "muted", {
+    get() { return silent; },
+    set(value) {
+      silent = value;
+      if (!silent && !allowed) this.paused = true;
+    },
+  });
+  media.play = async () => {
+    requests++;
+    if (!silent && !allowed) throw new Error("Interaction required");
+    media.paused = false;
+  };
+  v.player.querySelectorAll = () => [media];
+  v.handlers.playing({target:media});
+  await Promise.resolve();
+  assert.equal(media.paused,false);
+  assert.equal(media.muted,true);
+  v.handlers.playing({target:media});
+  v.handlers.settle();
+  assert.equal(requests,2);
+  assert.equal(v.top.deckTV("status"),"muted");
+  allowed = true;
+  assert.equal(v.frame.contentWindow.deckTVUnmute(),true);
+  assert.equal(media.muted,false);
+  assert.equal(media.paused,false);
+  assert.equal(v.top.deckTV("status"),"sound");
+});
+
+test("Unmute never starts a paused video and readiness doesn't lift an autoplay mute", () => {
+  const v = viewer();
+  const media = movie();
+  media.paused = true;
+  v.player.querySelectorAll = () => [media];
+  v.send({origin:site, source:v.frame.contentWindow, data:"deck-ready"});
+  assert.equal(media.muted,true);
+  v.frame.contentWindow.deckTVUnmute();
+  assert.equal(media.muted,false);
+  assert.equal(media.paused,true);
+});

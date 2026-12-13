@@ -34,9 +34,12 @@ function connectTVPlayer(startMuted) {
       if (event.origin !== provider || !event.source || event.source !== target()) return;
       switch (event.data) {
         case "deck-ready":
-          window.deckTV(muted ? "deck-mute" : "deck-unmute");
+          // The provider may need to start muted for autoplay to succeed.
+          sound = "waiting";
+          event.source.postMessage(muted ? "deck-mute" : "deck-sound-on-play", provider);
           window.deckTV(full ? "deck-full" : "deck-inline");
           break;
+        case "deck-user-unmute": muted = false; break;
         case "deck-muted": sound = "muted"; break;
         case "deck-sound": sound = "sound"; break;
         case failure:
@@ -52,6 +55,11 @@ function connectTVPlayer(startMuted) {
   addEventListener("message", event => {
     if (event.source === parent && event.origin === host) control(event.data);
   });
+  window.deckTVUnmute = () => {
+    parent.postMessage("deck-user-unmute", host);
+    control("deck-unmute");
+    return true;
+  };
   parent.postMessage("deck-ready", host);
 
   // Some players render an error instead of emitting an unavailable event.
@@ -84,6 +92,8 @@ function connectTVMedia(report, startMuted) {
   let active;
   let restore;
   let settle;
+  let needsGesture;
+  let audioChange = 0;
   const fill = {
     position: "fixed", inset: "0", width: "100vw", height: "100vh",
     "max-width": "none", "max-height": "none", "object-fit": "contain",
@@ -118,6 +128,11 @@ function connectTVMedia(report, startMuted) {
 
   function sound(video) {
     if (!video) return;
+    const change = ++audioChange;
+    if (video === needsGesture && !muted) {
+      state(video);
+      return;
+    }
     // Wait for playback before lifting an autoplay mute. Some players set it
     // again on startup. Never resume a video that the viewer paused.
     const running = !video.paused && !video.ended;
@@ -125,7 +140,17 @@ function connectTVMedia(report, startMuted) {
     if (!muted && video.volume === 0) {
       try { video.volume = 1; } catch { /* Hardware volume on some TVs. */ }
     }
-    if (running && video.paused && !video.ended) video.play().catch(() => state(video));
+    if (running && video.paused && !video.ended) {
+      video.play().catch(() => {
+        if (audioChange !== change || video !== current() || muted || video.ended) return;
+        // WebKit may require user interaction for audible playback. Keep the
+        // picture running and allow an explicit Unmute, without a retry loop.
+        needsGesture = video;
+        video.muted = true;
+        state(video);
+        video.play().catch(() => {});
+      });
+    }
     state(video);
   }
 
@@ -151,7 +176,12 @@ function connectTVMedia(report, startMuted) {
   return command => {
     const video = current();
     switch (command) {
+      case "deck-sound-on-play":
+        muted = false;
+        if (video && !video.paused && video.currentTime > 0) sound(video);
+        break;
       case "deck-mute": case "deck-unmute":
+        needsGesture = null;
         muted = command === "deck-mute";
         sound(video);
         break;
