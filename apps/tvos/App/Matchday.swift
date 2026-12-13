@@ -205,7 +205,7 @@ struct Home: View {
                 deck.play(game, add: true)
               }
             } else {
-              Text(web.serverSummary).font(.caption).foregroundStyle(Color.sea)
+              PremiumButton(game: web.event)
             }
           } else if unavailable {
             Text(game?.current(deck.now) == true ? "No matched feed" : "Check broadcaster details")

@@ -162,6 +162,9 @@ struct EventDetail: View {
           )
           .font(.title3.bold())
         }
+        if game.coverage != .demo && !deck.adding {
+          PremiumButton(game: game)
+        }
         if let match = deck.webMatch(game) {
           HStack {
             if match.available(deck.now) {

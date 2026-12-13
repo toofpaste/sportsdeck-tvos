@@ -20,6 +20,10 @@ targets:
         buildPhase: resources
       - path: App/NativeHLS.js
         buildPhase: resources
+      - path: ../Premium
+        excludes: [StreamEast.js]
+      - path: ../Premium/StreamEast.js
+        buildPhase: resources
       - ../../Sources/Deck
       - ../../THIRD_PARTY_NOTICES.txt
     settings:
@@ -34,9 +38,6 @@ targets:
     info:
       path: Info.plist
       properties:
-        WKAppBoundDomains:
-          - toofpaste.github.io
-          - embedse.com
         UILaunchScreen: {}
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

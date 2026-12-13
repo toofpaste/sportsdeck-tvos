@@ -204,3 +204,41 @@ extension RemoteTests {
     XCTAssertTrue(watch.waitForExistence(timeout: 6))
   }
 }
+
+extension RemoteTests {
+  func testPremiumSignInAndGames() {
+    let app = XCUIApplication()
+    let remote = XCUIRemote.shared
+    func open(_ linked: Bool) {
+      app.launchArguments = ["--demo", "--embed-fixture"] + (linked ? ["--premium-linked"] : [])
+      app.launch()
+      let watch = app.buttons["web-watch"].firstMatch
+      XCTAssertTrue(watch.waitForExistence(timeout: 20))
+      if !watch.hasFocus { remote.press(.down) }
+      if !watch.hasFocus { remote.press(.left) }
+      let entry = app.buttons["premium-open"].firstMatch
+      XCTAssertTrue(entry.waitForExistence(timeout: 8), app.debugDescription)
+      for _ in 0..<3 where !entry.hasFocus { remote.press(.right) }
+      XCTAssertTrue(entry.hasFocus, app.debugDescription)
+      remote.press(.select)
+    }
+    open(false)
+    XCTAssertTrue(
+      app.staticTexts["premium-code"].waitForExistence(timeout: 15), app.debugDescription)
+    let capture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    capture.name = "Premium-SignIn"
+    capture.lifetime = .keepAlways
+    add(capture)
+    remote.press(.menu)
+    XCTAssertTrue(app.buttons["web-watch"].waitForExistence(timeout: 6))
+    app.terminate()
+    open(true)
+    let game = app.buttons["premium-game"].firstMatch
+    XCTAssertTrue(game.waitForExistence(timeout: 15), app.debugDescription)
+    if !game.hasFocus { remote.press(.down) }
+    if !game.hasFocus { remote.press(.down) }
+    XCTAssertTrue(game.hasFocus)
+    remote.press(.select)
+    XCTAssertTrue(app.buttons["premium-feed"].waitForExistence(timeout: 10), app.debugDescription)
+  }
+}

@@ -130,6 +130,8 @@ def publish():
     notes = Path("release.md")
     notes.write_text(f"""SportsDeck {version} for Apple TV • tvOS 18 or later
 
+Open **Settings → StreamEast Premium → Sign in with Google**. Approve this device on the StreamEast activation page, then choose **StreamEast Premium** on a game to select a member feed. Real account approval and playback need testing with your subscription.
+
 Press Select to bring up **Mute**, **Unmute** and **Fullscreen**. Back restores the controls in fullscreen. SportsDeck requests sound after playback begins and keeps a manual mute across server changes.
 
 Download **{ipa.name}** for your external signer. This device build is unsigned. Install the hub on Windows for phone setup, server integrations and web video. StreamEast game discovery via EmbedSE and NBA, MLB, NHL and NFL schedules run on the TV without the hub. Choose Watch StreamEast, then Servers for team feeds. The TV tries the mobile player first. A format error switches player mode once. Use Player to see available video capabilities or Open on phone to scan a QR code. Online server counts do not guarantee video. Multiview uses native feeds. Find NFL RedZone under Sports → NFL. A compatible authorized feed is required for in-app playback. Update the companion for community link imports. Sportsurge may require browser verification.

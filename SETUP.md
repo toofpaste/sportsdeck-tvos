@@ -6,6 +6,14 @@
 4. Move across the cards. Select a current event to watch it, or go up to **Details & feeds** for source selection, recording and reminders. Use **Add game** in playback, then select another channel or event. Select a tile for sound, captions and recovery controls. Back returns to browsing. **Stop Playback** releases the sessions.
 5. For additional sources use **Settings → Direct sources** or install the companion. Try Settings → Synthetic demo for four offline test patterns.
 
+## StreamEast Premium
+
+Open **Settings → StreamEast Premium → Sign in with Google**. Scan the QR code with your phone or open the activation page in a browser. Choose **Continue with Google** and enter the six characters on your TV under **QR Sign In**. Use the Google account with an active membership. If a code expires, request a new one. Approve only your own device at [StreamEast activation](https://auth.streamea.st/activate).
+
+Choose **StreamEast Premium** on a game or NFL RedZone. Pick a feed from the website’s Premium list. When the game cannot be matched uniquely, choose from the live games. The regular **Watch StreamEast** button still uses the public EmbedSE player. Premium web playback is single-view. The site controls playback and access.
+
+The globe switches between the supplied mirrors and their v2 hosts. **Sign out** clears this app’s StreamEast website data on this device. Each app needs its own approval. Manage other devices on the [StreamEast account page](https://auth.streamea.st/my-account/). If the web player cannot play a feed, the provider also supports adding a personal **M3U + HLS** link in Direct sources. Keep that link private.
+
 ## StreamEast game players
 
 Automatic discovery checks the public EmbedSE schedule used by Tab Lockdown about once a minute while the app is active. Home puts live games with servers first. Open **Watch StreamEast** from the featured game or a game’s details. The player tries automatic server selection. Select **Servers** for available team feeds, language choices and individual servers. Online counts come from the provider. They do not establish successful playback. The player may show ads.

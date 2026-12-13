@@ -216,6 +216,9 @@ struct Settings: View {
   var body: some View {
     HStack(alignment: .top) {
       Form {
+        Section("StreamEast Premium") {
+          PremiumButton(settings: true)
+        }
         Section("Phone & computer") {
           TextField("Hub address including port", text: $address)
           SecureField("One-use code", text: $code)
