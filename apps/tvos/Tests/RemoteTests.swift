@@ -237,8 +237,13 @@ extension RemoteTests {
     XCTAssertTrue(game.waitForExistence(timeout: 15), app.debugDescription)
     if !game.hasFocus { remote.press(.down) }
     if !game.hasFocus { remote.press(.down) }
-    XCTAssertTrue(game.hasFocus)
+    // A tvOS List can focus the cell containing the button. Verify the actual selection.
     remote.press(.select)
-    XCTAssertTrue(app.buttons["premium-feed"].waitForExistence(timeout: 10), app.debugDescription)
+    let feed = app.buttons["premium-feed"].firstMatch
+    XCTAssertTrue(feed.waitForExistence(timeout: 10), app.debugDescription)
+    XCTAssertTrue(feed.label.contains("Stars HD"), app.debugDescription)
+    remote.press(.menu)
+    XCTAssertTrue(game.waitForExistence(timeout: 6), app.debugDescription)
+    XCTAssertFalse(feed.exists)
   }
 }
