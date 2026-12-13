@@ -61,7 +61,7 @@ struct Home: View {
   @State var detail: Event?
   @Namespace var region
   var body: some View {
-    let events = deck.data.liveListings(deck.listings, at: deck.now, favorite: deck.favorite)
+    let events = deck.liveGames(deck.listings)
     let next = deck.listings.first {
       $0.board != nil && $0.end > deck.now && $0.status != "postponed"
     }
@@ -83,6 +83,7 @@ struct Home: View {
           if !deck.testing {
             RedZoneButton(home: true).padding(.horizontal, 40).padding(.vertical, 15)
           }
+          ChannelRail(title: "Recently checked HLS feeds", channels: deck.checkedChannels)
           ChannelRail(
             title: "Sports channels",
             channels: deck.data.channels.filter {
@@ -144,11 +145,15 @@ struct Home: View {
     let title =
       game?.label(deck.profile.spoilers) ?? channel.map { channelTitle($0, deck.profile.spoilers) }
       ?? "Finding sports channels…"
-    let unavailable = game.map { deck.candidates($0).isEmpty } ?? false
+    let web = game.flatMap { deck.webFeed($0) }
+    let native = game.map { !deck.candidates($0).isEmpty } ?? false
+    let unavailable = game != nil && !native
     return VStack(alignment: .leading, spacing: 14) {
       Heading(
         title: deck.adding
-          ? "Choose a game to add" : deck.discoveryState.isEmpty ? "Matchday" : deck.discoveryState)
+          ? "Choose a game to add"
+          : web != nil
+            ? "StreamEast" : deck.discoveryState.isEmpty ? "Matchday" : deck.discoveryState)
       Spacer(minLength: 8)
       HStack(spacing: 16) {
         if let game {
@@ -173,21 +178,34 @@ struct Home: View {
         .frame(width: 1480, alignment: .leading).padding(.leading, 40)
       HStack(spacing: 36) {
         if game != nil || channel != nil {
-          SpotlightAction(
-            title: unavailable
-              ? "Where to watch"
-              : deck.adding
-                ? "Add to multiview" : game != nil ? "Watch best feed" : "Watch channel",
-            icon: unavailable ? "tv" : deck.adding ? "plus" : "play.fill", primary: true
-          ) {
-            if let game {
-              if unavailable { detail = game } else { deck.play(game) }
-            } else if let channel {
-              deck.watch(channel: channel)
+          if let web, !deck.adding {
+            WebFeedButton(match: web).prefersDefaultFocus(true, in: region)
+          } else {
+            SpotlightAction(
+              title: unavailable
+                ? "Where to watch"
+                : deck.adding
+                  ? "Add to multiview" : game != nil ? "Watch best feed" : "Watch channel",
+              icon: unavailable ? "tv" : deck.adding ? "plus" : "play.fill", primary: true
+            ) {
+              if let game {
+                if unavailable { detail = game } else { deck.play(game) }
+              } else if let channel {
+                deck.watch(channel: channel)
+              }
             }
+            .accessibilityIdentifier("primary-watch").prefersDefaultFocus(true, in: region)
           }
-          .accessibilityIdentifier("primary-watch").prefersDefaultFocus(true, in: region)
-          if unavailable {
+          if let web, let game, !deck.adding {
+            SpotlightAction(title: "Details & feeds", icon: "list.bullet") { detail = game }
+            if native {
+              SpotlightAction(title: "Multiview", icon: "square.grid.2x2.fill") {
+                deck.play(game, add: true)
+              }
+            } else {
+              Text(web.serverSummary).font(.caption).foregroundStyle(Color.sea)
+            }
+          } else if unavailable {
             Text(game?.current(deck.now) == true ? "No matched feed" : "Check broadcaster details")
               .font(.headline).foregroundStyle(.white)
           } else if let game {
@@ -249,9 +267,14 @@ struct EventCard: View {
   var body: some View {
     let live = event.current(deck.now)
     let label = event.label(deck.profile.spoilers)
+    let web = deck.webFeed(event)
     let count = live ? deck.candidates(event).count : 0
     Button {
-      if live && count > 0 { deck.play(event) } else { detail = true }
+      if (web == nil || deck.adding) && live && count > 0 {
+        deck.play(event)
+      } else {
+        detail = true
+      }
     } label: {
       BroadcastFace(
         title: label, kicker: event.league,
@@ -260,7 +283,9 @@ struct EventCard: View {
       ) {
         Text(Date(timeIntervalSince1970: event.start), format: .dateTime.weekday().hour().minute())
         Spacer()
-        if count > 0 {
+        if let web {
+          Label("Web • \(web.total)", systemImage: "globe")
+        } else if count > 0 {
           Label("\(count)", systemImage: "dot.radiowaves.left.and.right")
         } else {
           Text(event.board?.networks.first ?? (live ? "Details" : "Schedule")).lineLimit(1)
@@ -268,8 +293,16 @@ struct EventCard: View {
       }
     }.buttonStyle(.plain).focused($focused)
       .onChange(of: focused) { _, value in if value { highlight?(event) } }
-      .accessibilityLabel("\(event.league), \(label), \(event.coverage.rawValue), \(count) sources")
-      .onPlayPauseCommand { if live && count > 0 { deck.play(event) } else { detail = true } }
+      .accessibilityLabel(
+        "\(event.league), \(label), \(event.coverage.rawValue), \(count) native sources, \(web?.total ?? 0) web servers"
+      )
+      .onPlayPauseCommand {
+        if (web == nil || deck.adding) && live && count > 0 {
+          deck.play(event)
+        } else {
+          detail = true
+        }
+      }
       .contextMenu {
         Button("Details & feeds") { detail = true }
         if live && count > 0 { Button("Add to multiview") { deck.play(event, add: true) } }

@@ -19,9 +19,16 @@ struct GameListing: Codable, Hashable {
 
 enum Scoreboard {
   enum League: String, CaseIterable {
-    case nba, nfl
+    case nba, nfl, mlb, nhl
     var name: String { rawValue.uppercased() }
-    var path: String { self == .nba ? "basketball/nba" : "football/nfl" }
+    var path: String {
+      switch self {
+      case .nba: "basketball/nba"
+      case .nfl: "football/nfl"
+      case .mlb: "baseball/mlb"
+      case .nhl: "hockey/nhl"
+      }
+    }
   }
   // ESPN's one-day scoreboard keys games by the US Eastern calendar, even after UTC midnight.
   static func days(at now: Double) -> [String] {
@@ -167,6 +174,15 @@ enum Scoreboard {
 }
 
 extension Event {
+  var viewingPage: String? {
+    switch league {
+    case "NBA": return board?.watch ?? board.map { NBAWatch.page($0.day).absoluteString }
+    case "NFL": return "https://www.nfl.com/ways-to-watch"
+    case "MLB": return "https://www.mlb.com/live-stream-games"
+    case "NHL": return "https://www.nhl.com/info/how-to-watch"
+    default: return nil
+    }
+  }
   var networkLabel: String {
     (board?.networks ?? []).map { $0 == "MNMT" ? "Monumental Sports Network (MNMT)" : $0 }
       .joined(separator: "  •  ")
@@ -175,15 +191,21 @@ extension Event {
   /// A schedule may describe the same event as a guide. Keep the original guide row for
   /// playback, quarantine, recording and Guide, and show one matchup in event lists.
   func scheduleMatch(_ guide: Event, aliases: [String: String]) -> Confidence {
+    let generic =
+      ["NBA": "basketball", "NFL": "football", "MLB": "baseball", "NHL": "hockey"][league]
+      ?? league.norm
     guard let board, guide.board == nil, guide.coverage == .full, coverage == .full,
       abs(start - guide.start) <= 1800, guide.division.isEmpty,
-      ["", league.norm, league == "NFL" ? "football" : "basketball"].contains(guide.sport.norm),
+      ["", league.norm, generic].contains(guide.sport.norm),
       !guide.external.hasPrefix("espn:") || guide.external == external
     else { return .unverified }
     let labels =
-      league == "NFL"
-      ? ["nfl", "nfl football", "national football league"]
-      : ["nba", "nba basketball", "national basketball association"]
+      [
+        "NFL": ["nfl", "nfl football", "national football league"],
+        "NBA": ["nba", "nba basketball", "national basketball association"],
+        "MLB": ["mlb", "mlb baseball", "major league baseball"],
+        "NHL": ["nhl", "nhl hockey", "national hockey league"],
+      ][league] ?? [league.norm]
     let explicitLeague = labels.contains(guide.league.norm) || labels.contains(guide.title.norm)
     var sides = guide.participants
     if sides.isEmpty && labels.contains(guide.title.norm) {
@@ -201,7 +223,7 @@ extension Event {
     if !explicitLeague {
       guard
         [
-          "", "sports", "public sports", league == "NFL" ? "football" : "basketball",
+          "", "sports", "public sports", generic,
           "other sports",
         ].contains(guide.league.norm)
       else { return .unverified }

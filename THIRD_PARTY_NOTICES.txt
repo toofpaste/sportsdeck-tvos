@@ -15,3 +15,7 @@ and IPTV Italia at runtime. Use these listings for personal viewing subject
 to provider terms and broadcast rights. Schedules and Watch links come from
 ESPN and NBA.com. No streams, schedules or provider credentials are bundled.
 See upstreams.lock.json for the inspected catalog revisions.
+
+StreamEast API mode uses the public EmbedSE API and external browser player
+(https://api.embedse.com/docs/). Tab Lockdown's API behavior was reviewed
+as a reference. The hosted page contains no streams or media credentials.

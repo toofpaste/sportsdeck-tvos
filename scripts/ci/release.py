@@ -130,7 +130,7 @@ def publish():
     notes = Path("release.md")
     notes.write_text(f"""SportsDeck {version} for Apple TV • tvOS 18 or later
 
-Download **{ipa.name}** for your external signer. This device build is unsigned. Install the hub on Windows for phone setup, server integrations and web video. Public sports discovery and NBA/NFL schedules run on the TV without the hub. Find NFL RedZone under Sports → NFL. A compatible authorized feed is required for in-app playback. Update the companion for community link imports. Sportsurge may require browser verification.
+Download **{ipa.name}** for your external signer. This device build is unsigned. Install the hub on Windows for phone setup, server integrations and web video. StreamEast game discovery via EmbedSE and NBA, MLB, NHL and NFL schedules run on the TV without the hub. Choose Watch StreamEast and Servers for web feeds. Use Open on phone if the web player is unsupported. Online server counts do not guarantee video. Multiview uses native feeds. Find NFL RedZone under Sports → NFL. A compatible authorized feed is required for in-app playback. Update the companion for community link imports. Sportsurge may require browser verification.
 
 This is a development build. Physical playback, signing and third-party servers still need validation. Read [setup]({url}/blob/{sha}/SETUP.md) and the [integration matrix]({url}/blob/{sha}/docs/INTEGRATIONS.md) before installing.
 

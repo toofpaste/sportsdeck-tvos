@@ -39,7 +39,7 @@ struct Leagues: View {
           }
           EventRail(
             title: "Live Now",
-            events: deck.data.liveListings(rows, at: deck.now, favorite: deck.favorite))
+            events: deck.liveGames(rows))
           EventRail(
             title: "Upcoming & schedule",
             events: rows.filter { $0.end > deck.now && !$0.current(deck.now) })
@@ -269,13 +269,20 @@ struct Settings: View {
           Toggle("Find public sports automatically", isOn: $deck.autoFind)
             .onChange(of: deck.autoFind) { _, _ in Task { await deck.refresh() } }
           Text(
-            "Fetches public channels, U.S. guide data and ESPN’s NBA and NFL schedules. A listing doesn’t guarantee a feed."
+            "Fetches public channels, U.S. guide data and NBA, NFL, NHL and MLB schedules. A listing doesn’t guarantee a feed."
           ).font(.caption)
           Toggle("Hide spoilers", isOn: $deck.profile.spoilers)
           Toggle("Synthetic demo", isOn: $deck.profile.demo).onChange(of: deck.profile.demo) {
             _, _ in Task { await deck.refresh() }
           }
-          Button("Refresh guide") { Task { await deck.refresh() } }
+          if deck.autoFind {
+            Text(deck.webStatus.isEmpty ? "Checking StreamEast games…" : deck.webStatus)
+              .font(.caption).foregroundStyle(Color.sea)
+          }
+          Button("Refresh guide") {
+            Task { await deck.updateMatches() }
+            Task { await deck.refresh() }
+          }
           ForEach(deck.profile.favorites, id: \.self) { name in
             Button("★ " + name + " • Remove") { deck.toggleFavorite(name) }
           }

@@ -60,3 +60,31 @@ final class RemoteTests: XCTestCase {
     XCTAssertTrue(action.waitForExistence(timeout: 5))
   }
 }
+
+extension RemoteTests {
+  func testStreamEastMenu() {
+    let app = XCUIApplication()
+    app.launchArguments = ["--demo", "--embed-fixture"]
+    app.launch()
+    let watch = app.buttons["web-watch"].firstMatch
+    XCTAssertTrue(watch.waitForExistence(timeout: 20))
+    let remote = XCUIRemote.shared
+    if !watch.hasFocus { remote.press(.down) }
+    if !watch.hasFocus { remote.press(.left) }
+    XCTAssertTrue(watch.hasFocus)
+    remote.press(.select)
+    let servers = app.buttons["Servers"]
+    XCTAssertTrue(servers.waitForExistence(timeout: 9))
+    if !servers.hasFocus { remote.press(.right) }
+    if !servers.hasFocus { remote.press(.right) }
+    XCTAssertTrue(servers.hasFocus)
+    remote.press(.select)
+    XCTAssertTrue(app.buttons["Automatic server selection"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["Stars • EN • Online"].exists)
+    XCTAssertTrue(app.buttons["Waves • EN • Online"].exists)
+    let capture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    capture.name = "StreamEast-Servers"
+    capture.lifetime = .keepAlways
+    add(capture)
+  }
+}
