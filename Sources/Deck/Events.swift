@@ -39,6 +39,9 @@ struct Event: Codable, Identifiable, Hashable {
     sport = "", updated: Double = 0
   var board: GameListing? = nil
   func current(_ now: Double) -> Bool {
+    if id.hasPrefix("embedse:") {
+      return status == "live" && now - updated < 300 && updated <= now + 120 && end > now
+    }
     if board != nil {
       return status == "live" && now - updated < 600 && updated <= now + 300 && end > now
     }

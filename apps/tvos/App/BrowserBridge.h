@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import "MatchBridge.h"
 NS_ASSUME_NONNULL_BEGIN
 // No WebKit symbols are linked into the player target.
 FOUNDATION_EXPORT UIView * _Nullable DeckBrowserCreate(NSURL *page);

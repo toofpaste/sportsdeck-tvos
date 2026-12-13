@@ -27,7 +27,7 @@ import SwiftUI
   @Published var notice = ""
   @Published var busy = false
   @Published var online = true
-  @Published var active = true
+  @Published var active = true { didSet { if !active { publicCheck?.cancel() } } }
   @Published var pressure = false
   @Published var history = [String]()
   @Published var now = utc
@@ -39,7 +39,69 @@ import SwiftUI
   }
   @Published var adding = false
   @Published var discoveryState = ""
+  @Published var checkedChannels = [Channel]()
+  var publicCheck: Task<Void, Never>?
+  private var lastCheck = 0.0
   let automatic = PublicSports()
+  let webAPI = MatchService()
+  @Published private(set) var webSchedule = WebSchedule()
+  @Published private(set) var webStatus = ""
+  private var webGames = [WebMatch]()
+  private var webRequest = UUID()
+  @Published var usingWebPlayer = false { didSet { if usingWebPlayer { publicCheck?.cancel() } } }
+  func webMatch(_ game: Event) -> WebMatch? {
+    guard autoFind, let match = webSchedule.byEvent[game.id], now - match.event.updated < 300
+    else { return nil }
+    return match
+  }
+  func webFeed(_ game: Event) -> WebMatch? {
+    guard let match = webMatch(game), match.available(now) else { return nil }
+    return match
+  }
+  var webZone: WebMatch? {
+    guard autoFind, let zone = webSchedule.redZone, zone.available(now) else { return nil }
+    return zone
+  }
+  func liveGames(_ rows: [Event]) -> [Event] {
+    let live = data.liveListings(rows, at: now, favorite: favorite)
+    var games = [Event]()
+    var other = [Event]()
+    for e in live {
+      if webFeed(e) != nil { games.append(e) } else { other.append(e) }
+    }
+    return games + other
+  }
+  func followMatches() async {
+    if !autoFind {
+      webGames = []
+      webStatus = ""
+      rebuildListings()
+    }
+    while canFetchSchedules && !Task.isCancelled {
+      await updateMatches()
+      try? await Task.sleep(for: .seconds(60))
+    }
+  }
+  func updateMatches() async {
+    guard canFetchSchedules else { return }
+    let token = UUID()
+    webRequest = token
+    do {
+      let games = try await webAPI.load()
+      guard token == webRequest, canFetchSchedules, !Task.isCancelled else { return }
+      webGames = games
+      webStatus = "StreamEast • \(games.filter { $0.available(utc) }.count) live with servers"
+    } catch {
+      guard token == webRequest, canFetchSchedules, !Task.isCancelled else { return }
+      webStatus =
+        error as? SourceError == .capacity
+        ? "StreamEast is rate limited • Retrying automatically"
+        : "StreamEast unavailable • Retrying automatically"
+      webGames.removeAll { utc - $0.event.updated >= 300 }
+    }
+    now = utc
+    rebuildListings()
+  }
   var health: [String: Health] = [:], circuits = [String: Circuit](), capacity = Capacity()
   var outage = OutageWindow()
   var pendingTile: UUID?
@@ -84,6 +146,12 @@ import SwiftUI
         ]
       }
     #endif
+    #if DEBUG
+      if testing && ProcessInfo.processInfo.arguments.contains("--embed-fixture") {
+        data = Catalog()
+        webGames = [WebMatch.fixture(now: utc)]
+      }
+    #endif
     rebuildListings()
     network.pathUpdateHandler = { [weak self] path in
       Task { @MainActor in self?.online = path.status == .satisfied }
@@ -123,7 +191,10 @@ import SwiftUI
     } catch { notice = "Pairing failed • request a new code" }
   }
   private func rebuildListings() {
-    listings = data.browse(with: scheduledGames, now: utc)
+    let base = data.browse(with: scheduledGames, now: utc)
+    webSchedule = WebSchedule(webGames, alongside: base, now: utc)
+    listings =
+      webGames.isEmpty ? base : (base + webSchedule.additions).sorted { $0.start < $1.start }
     updateRedZone()
   }
   // Separate from provider refresh. Slow playlists, an empty catalog or an unavailable
@@ -212,9 +283,16 @@ import SwiftUI
   }
   func refresh() async {
     #if DEBUG
-      if testing && ProcessInfo.processInfo.arguments.contains("--empty-nba-guide") { return }
+      if testing
+        && ProcessInfo.processInfo.arguments.contains(where: {
+          ["--empty-nba-guide", "--embed-fixture"].contains($0)
+        })
+      {
+        return
+      }
     #endif
     let id = UUID()
+    publicCheck?.cancel()
     refreshID = id
     busy = true
     let discover = autoFind && !testing
@@ -291,8 +369,17 @@ import SwiftUI
     busy = false
     notice = errors == 0 ? "" : "\(errors) unavailable • keeping last guide where possible"
     try? Vault.cache(result)
-    if let send, let c = result.channels.first(where: { $0.id == send }) { watch(channel: c) }
+    if !usingWebPlayer, let send, let c = result.channels.first(where: { $0.id == send }) {
+      watch(channel: c)
+    }
+    checkedChannels = checkedChannels.filter { c in discover && result.channels.contains(c) }
     if discover && result.channels.contains(where: { $0.kind == "public" }) {
+      if utc - lastCheck > 600, tiles.isEmpty, active, !usingWebPlayer {
+        lastCheck = utc
+        checkedChannels = []
+        let candidates = result.channels
+        publicCheck = Task { await checkPublic(candidates, generation: id) }
+      }
       Task {
         guard let guide = try? await automatic.guide(), id == refreshID, !guide.isEmpty else {
           return
@@ -421,6 +508,7 @@ import SwiftUI
     }
     adding = false
     if !add { stopAll() }
+    publicCheck?.cancel()
     let tile = Tile(self, event, choice)
     tiles.append(tile)
     if tiles.count == 1 { listen(tile.id) }

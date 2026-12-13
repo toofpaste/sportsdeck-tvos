@@ -741,5 +741,27 @@
     "dependentPaths": [
       "Sources/Deck/Discovery.swift"
     ]
+  },
+  {
+    "url": "https://github.com/toofpaste/tab-lockdown-ios",
+    "commit": "b437a0a7d3b43216b9c68f7c567d7252f99b07a2",
+    "retrieved": "2026-12-13T02:34:51Z",
+    "license": "No license identified",
+    "copiedPaths": [],
+    "changes": [],
+    "binaries": [],
+    "mode": "reference only",
+    "validation": "Read Tab Lockdown API mode. Verified current EmbedSE responses and browser integration limitations.",
+    "reviewFiles": [
+      "tvos/App/API.m",
+      "tvos/App/Catalog.m",
+      "tvos/App/main.m",
+      "tvos/README.md"
+    ],
+    "dependentPaths": [
+      "Sources/Deck/EmbedSE.swift",
+      "apps/tvos/App/MatchService.swift",
+      "apps/tvos/App/MatchPlayer.swift"
+    ]
   }
 ]

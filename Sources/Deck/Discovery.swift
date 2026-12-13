@@ -164,3 +164,47 @@ enum Discovery {
     }
   }
 }
+
+// A positive check means a readable HLS media playlist, not a guarantee of video decoding.
+enum NativeCheck {
+  static func variant(_ text: String, at base: URL) -> URL? {
+    var expecting = false
+    for raw in text.split(whereSeparator: \.isNewline) {
+      let row = String(raw).clean
+      if row.hasPrefix("#EXT-X-STREAM-INF:") {
+        expecting = true
+      } else if expecting && !row.hasPrefix("#") {
+        expecting = false
+        if let next = mediaURL(row, base: base), next.scheme == "https",
+          next.host?.lowercased() == base.host?.lowercased(), next.port == base.port,
+          next != base
+        {
+          return next
+        }
+      }
+    }
+    return nil
+  }
+  static func media(_ text: String) -> Bool {
+    guard let playlist = try? HLS(text), !playlist.master, !playlist.ended,
+      !text.contains("#EXT-X-GAP"), !text.contains("KEYFORMAT=\"com.apple.streamingkeydelivery\"")
+    else { return false }
+    return true
+  }
+  static func failureMessage(status: Int, code: Int?) -> String {
+    switch status {
+    case 401, 403, 451: return "Provider denied access (HTTP \(status))"
+    case 404, 410: return "Stream link expired or missing (HTTP \(status))"
+    case 429: return "Provider connection limit reached"
+    case 500...599: return "Provider unavailable (HTTP \(status))"
+    default: break
+    }
+    switch code {
+    case -1022: return "Secure connection required"
+    case -1001: return "Connection timed out"
+    case -1003, -1004, -1009: return "Cannot reach stream host"
+    case -11828, -11829, -11833, -11838: return "Unsupported media format"
+    default: return "Could not start this feed"
+    }
+  }
+}

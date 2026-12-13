@@ -31,6 +31,7 @@ struct Video: UIViewRepresentable {
   @Published var source: Channel
   @Published var recovery = Recovery()
   @Published var message = ""
+  private var lastProblem = ""
   @Published var playing = true
   @Published var bitrate: Double?
   @Published var buffer: Double?
@@ -133,6 +134,7 @@ struct Video: UIViewRepresentable {
     detach()
   }
   func retry(_ c: Channel? = nil, lock: Bool = false) {
+    lastProblem = ""
     cancelPending()
     recovery.begin((c ?? source).id, clockNow)
     recovery.locked = lock
@@ -153,7 +155,7 @@ struct Video: UIViewRepresentable {
   func exhaust(_ text: String) {
     cancelPending()
     detach()
-    message = text
+    message = lastProblem.isEmpty ? text : lastProblem
     _ = recovery.exhaust(clockNow)
     retryAt = clockNow + 30 + Double.random(in: 0...4)
   }
@@ -183,7 +185,7 @@ struct Video: UIViewRepresentable {
     case .exhausted:
       cancelPending()
       detach()
-      message = "Waiting to retry"
+      message = lastProblem.isEmpty ? "Waiting to retry" : lastProblem
       retryAt = clockNow + 30 + Double.random(in: 0...4)
     }
   }
@@ -329,6 +331,10 @@ struct Video: UIViewRepresentable {
         }
       } catch {
         guard !Task.isCancelled, !closing else { return }
+        lastProblem =
+          error as? SourceError == .unauthorized
+          ? "Source rejected access"
+          : error as? SourceError == .capacity ? "Connection limit reached" : "Source unavailable"
         cancelPending()
         if !reload {
           if error as? SourceError != .capacity { deck.failure(candidate) }
@@ -420,6 +426,7 @@ struct Video: UIViewRepresentable {
       progressed = true
       signal(.progress)
       if recovery.phase == .playing {
+        lastProblem = ""
         if pendingSlot != "" { cancelPending() }
         if counter % 5 == 0 { message = "" }
       }
@@ -430,6 +437,10 @@ struct Video: UIViewRepresentable {
       signal(.pressure)
     } else if item.status == .failed || player.status == .failed {
       let code = item.errorLog()?.events.last?.errorStatusCode ?? 0
+      let failure = (item.error ?? player.error) as NSError?
+      let underlying = failure?.userInfo[NSUnderlyingErrorKey] as? NSError
+      lastProblem = NativeCheck.failureMessage(
+        status: code, code: underlying?.code ?? failure?.code)
       if [401, 403].contains(code) {
         signal(.auth)
       } else if [404, 410].contains(code) {
