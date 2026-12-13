@@ -276,6 +276,7 @@ private struct PremiumScreen: View {
           } label: {
             Label(row.name, systemImage: "play.fill")
           }
+          .accessibilityLabel(row.name)
           .accessibilityIdentifier("premium-feed")
         }
       }
@@ -464,6 +465,11 @@ private struct PremiumScreen: View {
         checked = true
         linked = true
         begin(.home)
+        return
+      case "membership":
+        fail(
+          "StreamEast reports no Premium access on this website. Check your account or switch websites."
+        )
         return
       case "guest":
         fail(
