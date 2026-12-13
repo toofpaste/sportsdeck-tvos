@@ -6,7 +6,7 @@ struct RedZoneButton: View {
   var home = false
   var body: some View {
     let start = RedZone.kickoff(deck.scheduledGames, now: deck.now)
-    let live = deck.redZone.contains { $0.program != nil }
+    let live = deck.webZone != nil || deck.redZone.contains { $0.program != nil }
     if !home || live || start != nil {
       Button {
         routes.open(.redZone)
@@ -21,7 +21,8 @@ struct RedZoneButton: View {
             Text(Date(timeIntervalSince1970: start), style: .time).font(.caption)
           }
           Spacer()
-          Text(deck.redZone.isEmpty ? "Where to watch" : "Choose feed").font(.caption)
+          Text(deck.redZone.isEmpty && deck.webZone == nil ? "Where to watch" : "Choose feed").font(
+            .caption)
           Image(systemName: "chevron.right")
         }.lineLimit(1).minimumScaleFactor(0.8)
       }.accessibilityIdentifier("redzone")
@@ -53,7 +54,11 @@ struct RedZonePicker: View {
       VStack(alignment: .leading, spacing: 14) {
 
         Text("Sunday afternoon • Whip-around coverage").foregroundStyle(Color.sea)
-        if deck.redZone.isEmpty {
+        if let zone = deck.webZone {
+          WebFeedButton(match: zone)
+          Text("NFL RedZone • " + zone.serverSummary).font(.caption)
+        }
+        if deck.redZone.isEmpty && deck.webZone == nil {
           Text("No RedZone feed connected").font(.title3.bold())
           Text(
             "Connect a TV playlist or compatible stream that includes NFL RedZone. SportsDeck finds the channel by name, guide ID or current program."
@@ -89,7 +94,10 @@ struct RedZonePicker: View {
         HStack {
           Button("Add feed") { entering.toggle() }
           Button("Connect provider") { routes.open(.settings) }
-          Button("Refresh sources") { Task { await deck.refresh() } }.disabled(deck.busy)
+          Button("Refresh sources") {
+            Task { await deck.updateMatches() }
+            Task { await deck.refresh() }
+          }.disabled(deck.busy)
 
         }
       }.padding(20)

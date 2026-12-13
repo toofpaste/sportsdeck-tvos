@@ -50,7 +50,7 @@ struct Leagues: View {
           }
           EventRail(
             title: "Live Now",
-            events: deck.data.liveListings(rows, at: deck.now, favorite: deck.favorite))
+            events: deck.liveGames(rows))
           EventRail(
             title: "Upcoming & schedule",
             events: rows.filter { $0.end > deck.now && !$0.current(deck.now) })

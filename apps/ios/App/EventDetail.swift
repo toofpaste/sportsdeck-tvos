@@ -33,13 +33,27 @@ struct EventDetail: View {
           )
           .font(.title3.bold())
         }
+        if let match = deck.webMatch(game) {
+          HStack {
+            if match.available(deck.now) { WebFeedButton(match: match) }
+            Text("EmbedSE • " + match.serverSummary).font(.caption).foregroundStyle(Color.sea)
+          }
+          Text(
+            "Choose Servers in the player for individual or team feeds. Browser playback may include ads."
+          )
+          .font(.caption).foregroundStyle(.secondary)
+        }
         if !deck.candidates(game).isEmpty {
           HStack {
             Button("Watch Best Source") { launch() }.buttonStyle(DeckButton(primary: true))
             Button("Add to multiview") { launch(nil, true) }
           }
         } else {
-          Text(game.start > utc ? "Upcoming" : "No playable source available")
+          if deck.webFeed(game) == nil {
+            Text(game.start > utc ? "Upcoming" : "No playable source available")
+          } else {
+            Text("No native feed matched for multiview").font(.caption)
+          }
           if game.board != nil {
             Text(
               "SportsDeck checks your channels for this matchup. Local coverage and subscriptions vary."
@@ -63,17 +77,14 @@ struct EventDetail: View {
           }
           HStack {
             Button(deck.busy ? "Checking…" : "Refresh sources") {
+              Task { await deck.updateMatches() }
               Task { await deck.loadSchedules() }
               Task { await deck.refresh() }
             }.disabled(deck.busy)
             Button("Connect provider") { routes.open(.settings) }
           }
         }
-        if let board = game.board {
-          let destination =
-            game.league == "NFL"
-            ? "https://www.nfl.com/ways-to-watch"
-            : board.watch ?? NBAWatch.page(board.day).absoluteString
+        if let board = game.board, let destination = game.viewingPage {
           if let url = URL(string: destination) {
             Link(
               board.watch == nil

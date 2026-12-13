@@ -4,7 +4,15 @@
 
 1. Open [Releases](https://github.com/toofpaste/sportsdeck-tvos/releases) and choose **SportsDeck for iPhone**. Download the file ending in **-ios-unsigned.ipa** and SHA256SUMS. Compare the file hash with Get-FileHash in PowerShell or shasum -a 256 on a Mac.
 2. Sign the IPA with your iOS signing tool using an iPhone-compatible signing identity and profile. Install it on an iPhone running iOS 18 or later. Signing for tvOS cannot install it on iPhone. This release contains no provisioning profile or signing key.
-3. Turn the phone sideways in either direction. Public channel discovery and NBA/NFL schedules start automatically. For an offline trial, turn off automatic discovery in **Settings** and enable **Synthetic demo**. Live streams can use substantial mobile data, especially in multiview.
+3. Turn the phone sideways in either direction. Public channel discovery and NBA, MLB, NHL and NFL schedules start automatically. For an offline trial, turn off automatic discovery in **Settings** and enable **Synthetic demo**. Live streams can use substantial mobile data, especially in multiview.
+
+## StreamEast and team feeds
+
+Open **Watch StreamEast** on Home or in a game’s details. SportsDeck checks the public EmbedSE schedule used by Tab Lockdown about once per minute while active. It matches both teams, league and start time. NFL RedZone is a separate event under **Sports → NFL** when available.
+
+The player starts with automatic selection. Tap **Servers** for team feeds and individual servers. A server marked online may still be unavailable in your browser or location. If playback fails, try **Open in browser**, switch servers or return to game details for native feeds. Only native feeds support multiview. **Recently checked HLS feeds** lists public channels with readable live media playlists on this network. Decoding is not guaranteed.
+
+The empty [player page](https://toofpaste.github.io/sportsdeck-tvos/) runs on GitHub Pages. Links carry a match ID and optional server number in the URL fragment. Playing contacts GitHub Pages, EmbedSE and the player’s services. The player may show ads. Switch off automatic discovery in Settings to stop schedule and directory requests. Live listings and server names were verified. Test browsers encountered third-party storage restrictions and a provider HTTP 401, so real EmbedSE playback remains unconfirmed.
 
 ## Touch controls
 
@@ -27,6 +35,6 @@ The companion handles managed provider streams, DVR and community directory impo
 
 The [iOS branch](https://github.com/toofpaste/sportsdeck-tvos/tree/ios/apps/ios) contains an independent XcodeGen project and a [dedicated workflow](https://github.com/toofpaste/sportsdeck-tvos/blob/ios/.github/workflows/iphone.yml). Pushes to ios run the device build, Swift and companion tests and iPhone simulator checks. Successful builds publish a uniquely tagged iPhone prerelease with checksums, a manifest and screenshots. To rebuild an existing commit, open its Actions run and choose **Re-run all jobs**. Pull request jobs have read-only access.
 
-The iPhone project compiles the model, source adapters, AVPlayer coordinator, matching and recovery code from Apple TV build 6 unchanged. The phone has its own interface, bundle ID, icon and installation. No changes to the Apple TV project or its release workflow are required.
+The iPhone project compiles the model, source adapters, AVPlayer coordinator, matching and recovery code from the matching Apple TV build. The phone has its own interface, bundle ID, icon and installation. No changes to the Apple TV project or its release workflow are required.
 
 Simulator tests use offline fixtures. Physical-device checks still needed after signing include launch in both landscape directions, audio routing and interruption recovery, live network changes, sustained four-stream decoding and heat, companion pairing, provider access and recordings. The [shared integrations report](https://github.com/toofpaste/sportsdeck-tvos/blob/ios/docs/INTEGRATIONS.md) covers provider limits. Its Apple TV hardware and browser notes apply to tvOS only.

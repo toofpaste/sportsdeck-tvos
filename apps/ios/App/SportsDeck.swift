@@ -15,6 +15,9 @@ extension Color {
       MainView().environmentObject(deck).preferredColorScheme(.dark).tint(.sea)
         .task { await deck.maintain() }
         .task(id: deck.canFetchSchedules ? 1 : deck.autoFind ? 0 : -1) {
+          await deck.followMatches()
+        }
+        .task(id: deck.canFetchSchedules ? 1 : deck.autoFind ? 0 : -1) {
           await deck.followSchedules()
         }
         .onReceive(

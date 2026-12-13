@@ -16,7 +16,14 @@ struct Settings: View {
           _, _ in Task { await deck.refresh() }
         }
         Toggle("Hide spoilers", isOn: $deck.profile.spoilers)
-        Button("Refresh guide") { Task { await deck.refresh() } }
+        if deck.autoFind {
+          Text(deck.webStatus.isEmpty ? "Checking StreamEast games…" : deck.webStatus)
+            .font(.caption).foregroundStyle(Color.sea)
+        }
+        Button("Refresh guide") {
+          Task { await deck.updateMatches() }
+          Task { await deck.refresh() }
+        }
         if deck.busy { ProgressView() }
         if !deck.discoveryState.isEmpty { Text(deck.discoveryState) }
       }

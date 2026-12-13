@@ -117,7 +117,7 @@ def publish():
     notes.write_text(f"""SportsDeck {version} · iPhone · iOS 18 or later · Landscape
 
 Download **{ipa.name}** and use your iOS signer. This is an unsigned iPhone device build.
-The Windows companion is optional. Keep your existing Apple TV app installed separately.
+StreamEast game discovery uses EmbedSE. Use Servers to choose a team feed or Open in browser to try Safari. Online status does not guarantee video. Multiview requires native feeds. The Windows companion is optional.
 
 [Installation and controls]({url}/blob/{sha}/apps/ios/IPHONE_SETUP.md) · [Source]({url}/tree/{sha}/apps/ios) · [Build and tests]({url}/actions/runs/{run})
 

@@ -20,6 +20,10 @@ targets:
       - ../../THIRD_PARTY_NOTICES.txt
       # Compile only the shared model, AVPlayer coordinator and original artwork.
       - ../tvos/App/Deck.swift
+      - ../tvos/App/MatchService.swift
+      - ../tvos/App/MatchPlayer.swift
+      - ../tvos/App/MatchBridge.h
+      - ../tvos/App/MatchBridge.m
       - ../tvos/App/Player.swift
       - ../tvos/App/Sources.swift
       - ../tvos/App/Night.png
@@ -31,6 +35,7 @@ targets:
       base:
         TARGETED_DEVICE_FAMILY: '1'
         PRODUCT_BUNDLE_IDENTIFIER: tv.sportsdeck.iphone
+        SWIFT_OBJC_BRIDGING_HEADER: ../tvos/App/MatchBridge.h
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_INCLUDE_PATHS: "$(SRCROOT)/../../Sources/CZlib"
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
@@ -38,6 +43,9 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: SportsDeck
+        WKAppBoundDomains:
+          - toofpaste.github.io
+          - embedse.com
         UILaunchScreen: {}
         UIStatusBarHidden: true
         UISupportedInterfaceOrientations:

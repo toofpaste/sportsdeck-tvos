@@ -103,3 +103,22 @@ final class TouchTests: XCTestCase {
     XCTAssertTrue(app.buttons["primary-watch"].waitForExistence(timeout: 6))
   }
 }
+
+extension TouchTests {
+  func testStreamEastTeams() {
+    app.launchArguments = ["--demo", "--embed-fixture"]
+    app.launch()
+    XCUIDevice.shared.orientation = .landscapeLeft
+    XCTAssertTrue(app.buttons["web-watch"].waitForExistence(timeout: 20))
+    tap("web-watch")
+    tap("Servers")
+    XCTAssertTrue(app.buttons["Automatic server selection"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.buttons["Stars • EN • Online"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["Waves • EN • Online"].exists)
+    capture("iPhone-TeamFeeds")
+    tap("Waves • EN • Online")
+    XCTAssertTrue(app.staticTexts["Waves • EN • Online"].waitForExistence(timeout: 6))
+    tap("Back")
+    XCTAssertTrue(app.buttons["web-watch"].waitForExistence(timeout: 8))
+  }
+}
