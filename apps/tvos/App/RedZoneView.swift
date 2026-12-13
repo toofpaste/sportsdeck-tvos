@@ -60,7 +60,11 @@ struct RedZonePicker: View {
         Label("NFL RedZone", systemImage: "football.fill").font(.largeTitle.bold())
         Text("Sunday afternoon • Whip-around coverage").foregroundStyle(Color.sea)
         if let zone = deck.webZone {
-          WebFeedButton(match: zone)
+          if let direct = deck.redZone.first(where: { $0.program != nil }) {
+            WebFeedButton(match: zone, native: { start(direct.channel, direct.program, add: false) })
+          } else {
+            WebFeedButton(match: zone)
+          }
           Text("NFL RedZone • " + zone.serverSummary).font(.caption)
         }
         if deck.redZone.isEmpty && deck.webZone == nil {

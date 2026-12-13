@@ -14,7 +14,12 @@ targets:
     type: application
     platform: tvOS
     sources:
-      - App
+      - path: App
+        excludes: [MatchTV.js, NativeHLS.js]
+      - path: App/MatchTV.js
+        buildPhase: resources
+      - path: App/NativeHLS.js
+        buildPhase: resources
       - ../../Sources/Deck
       - ../../THIRD_PARTY_NOTICES.txt
     settings:

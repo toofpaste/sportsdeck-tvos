@@ -21,7 +21,16 @@ device=$(xcrun simctl list devices available -j | python3 -c '
 import json,sys
 devices=json.load(sys.stdin)["devices"]
 print(next(d["udid"] for os in sorted(devices,reverse=True) if ".tvOS-" in os for d in devices[os] if "Apple TV" in d["name"]))')
-xcodebuild "${project[@]}" -configuration Debug -sdk appletvsimulator \
+# The loopback fixture is available to simulator tests only, after packaging.
+python3 -u scripts/tests/local-hls.py "$work/HLSFixture.h" &
+fixture=$!
+trap 'kill "$fixture" 2>/dev/null || true' EXIT
+for i in {1..50}; do
+  if [[ -s "$work/HLSFixture.h" ]]; then break; fi
+  sleep 0.1
+done
+test -s "$work/HLSFixture.h"
+xcodebuild "${project[@]}" HEADER_SEARCH_PATHS='$(inherited) '"$work" -configuration Debug -sdk appletvsimulator \
   -destination "platform=tvOS Simulator,id=$device" -derivedDataPath "$work/simulator" \
   -parallel-testing-enabled NO -resultBundlePath "$PWD/Remote.xcresult" test
 xcrun xcresulttool export attachments --path Remote.xcresult --output-path captures

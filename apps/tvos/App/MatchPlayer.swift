@@ -2,15 +2,38 @@ import SwiftUI
 
 struct WebFeedButton: View {
   let match: WebMatch
-  @State private var presented = false
+  var native: (() -> Void)? = nil
+  private struct Selection: Identifiable {
+    let id = UUID()
+    let game: WebMatch
+    let native: (() -> Void)?
+  }
+  @State private var presented: Selection?
+  @State private var requestedNative: (() -> Void)?
   var body: some View {
     Button {
-      presented = true
+      presented = Selection(game: match, native: native)
     } label: {
       Label("Watch StreamEast", systemImage: "play.fill")
     }
     .accessibilityIdentifier("web-watch")
-    .fullScreenCover(isPresented: $presented) { MatchPlayer(match: match) }
+    .fullScreenCover(
+      item: $presented,
+      onDismiss: {
+        let action = requestedNative
+        requestedNative = nil
+        action?()
+      }
+    ) { selection in
+      MatchPlayer(
+        match: selection.game,
+        native: selection.native == nil
+          ? nil
+          : {
+            requestedNative = selection.native
+            presented = nil
+          })
+    }
   }
 }
 
@@ -20,6 +43,10 @@ private struct MatchPlayer: View {
   @EnvironmentObject var deck: Deck
   @Environment(\.dismiss) private var dismiss
   let match: WebMatch
+  let native: (() -> Void)?
+  @State private var attempt = TVPlayback()
+  @State private var capabilities = ""
+  @State private var formatFailure = false
   @State private var latest: WebMatch?
   @State private var selected: MatchServer?
   @State private var surface: UIView?
@@ -27,6 +54,7 @@ private struct MatchPlayer: View {
   @State private var selectionMessage = ""
   @State private var choosing = false
   @State private var handoff = false
+  @State private var showModes = false
   @State private var revision = UUID()
   @State private var loading = false
   @State private var previousAudio: UUID?
@@ -39,6 +67,8 @@ private struct MatchPlayer: View {
       Color.black.ignoresSafeArea()
       if let surface {
         MatchCanvas(view: surface).id(ObjectIdentifier(surface))
+      } else if formatFailure {
+        recovery
       } else {
         Text(message).multilineTextAlignment(.center).padding()
       }
@@ -49,14 +79,14 @@ private struct MatchPlayer: View {
             Text(match.event.label(deck.profile.spoilers)).lineLimit(1)
               .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
             #if os(tvOS)
-              Button("Play / Pause") { toggleVideo() }
+              if !formatFailure { Button("Play / Pause") { toggleVideo() } }
             #endif
             Button("Servers") { choosing = true }
             Button("Retry") {
-              selected = nil
-              revision = UUID()
+              choose(selected)
             }
             #if os(tvOS)
+              Button("Player") { showModes = true }
               Button("Open on phone") { handoff = true }
             #else
               if let link { Link("Open in browser", destination: link) }
@@ -94,12 +124,27 @@ private struct MatchPlayer: View {
       .onPlayPauseCommand { toggleVideo() }
       .onExitCommand { if controls { dismiss() } else { controls = true } }
       .onMoveCommand { _ in if !controls { controls = true } }
+      .sheet(isPresented: $showModes) {
+        VStack(spacing: 24) {
+          Text("Player options").font(.title2.bold())
+          Text(TVPlayback.report(capabilities)).font(.caption)
+          Button("Try " + attempt.mode.alternate.rawValue + " mode") {
+            showModes = false
+            attempt.switchMode()
+            revision = UUID()
+          }
+          Button("Back") { showModes = false }
+        }
+      }
       .sheet(isPresented: $handoff) {
         VStack(spacing: 24) {
           Text("Open this game on your phone").font(.title2)
           if let link { QR(address: link.absoluteString) }
-          Text("Scan to try your phone’s browser. AirPlay depends on the player and device.").font(
-            .caption)
+          Text("Scan to open the same feed in Safari or choose this game in SportsDeck on iPhone.")
+          Text(
+            "Use AirPlay or Control Center → Screen Mirroring and select this Apple TV if supported."
+          )
+          .font(.caption)
           Button("Back") { handoff = false }
         }
       }
@@ -115,6 +160,7 @@ private struct MatchPlayer: View {
     }
     .onDisappear {
       if let surface { MatchViewClose(surface) }
+      surface = nil
       deck.usingWebPlayer = false
       if let previousAudio, deck.tiles.contains(where: { $0.id == previousAudio }) {
         deck.listen(previousAudio)
@@ -122,6 +168,31 @@ private struct MatchPlayer: View {
       UIApplication.shared.isIdleTimerDisabled = deck.showPlayer
     }
     .task(id: revision) { await play() }
+  }
+
+  private var recovery: some View {
+    HStack(spacing: 76) {
+      VStack(alignment: .leading, spacing: 28) {
+        Label("This video format couldn’t play", systemImage: "tv").font(.title2.bold())
+        Text(selected?.label ?? "Automatic server selection").foregroundStyle(Color.sea)
+        Text(
+          "Try another server or open this feed on iPhone. Some video formats need browser features unavailable on Apple TV."
+        )
+        Text(TVPlayback.report(capabilities)).font(.caption).foregroundStyle(.secondary)
+        if let native {
+          Button("Watch matched TV feed") { native() }
+        }
+        Button("Choose another server") { choosing = true }
+      }.frame(width: 850, alignment: .leading)
+      if let link {
+        VStack(spacing: 24) {
+          QR(address: link.absoluteString)
+          Text("Scan with iPhone").font(.headline)
+          Text("Play in Safari, then use AirPlay or Screen Mirroring if supported.")
+            .font(.caption).multilineTextAlignment(.center)
+        }.frame(width: 500)
+      }
+    }
   }
 
   private var serverMenu: some View {
@@ -149,6 +220,7 @@ private struct MatchPlayer: View {
     if let surface { MatchViewToggle(surface) }
   }
   private func choose(_ server: MatchServer?) {
+    attempt = TVPlayback()
     selected = server
     choosing = false
     revision = UUID()
@@ -176,13 +248,32 @@ private struct MatchPlayer: View {
         ? "Rate limited • Try again in a minute" : "Servers unavailable • Try automatic selection"
     }
   }
+  private func handleFormatFailure() {
+    if attempt.observe("format") {
+      revision = UUID()
+    } else {
+      if let surface { MatchViewClose(surface) }
+      surface = nil
+      formatFailure = true
+      controls = true
+    }
+  }
+
   private func play() async {
+    guard !Task.isCancelled else { return }
     if let surface { MatchViewClose(surface) }
     surface = nil
     controls = true
+    formatFailure = false
+    capabilities = ""
     #if DEBUG
-      if deck.testing && !ProcessInfo.processInfo.arguments.contains("--tv-web-probe") {
+      let hlsTest = ProcessInfo.processInfo.arguments.contains("--tv-hls-probe")
+      if deck.testing && !hlsTest && !ProcessInfo.processInfo.arguments.contains("--tv-web-probe") {
         message = selected?.label ?? "Automatic server selection"
+        if ProcessInfo.processInfo.arguments.contains("--format-error") {
+          capabilities = attempt.mode == .mobile ? "1100" : "0100"
+          handleFormatFailure()
+        }
         return
       }
     #endif
@@ -191,7 +282,7 @@ private struct MatchPlayer: View {
       return
     }
     #if os(tvOS)
-      let created = MatchViewCreate(link, true)
+      let created = MatchViewCreate(link, attempt.mode == .mobile)
     #else
       let created = MatchViewCreate(link)
     #endif
@@ -200,18 +291,25 @@ private struct MatchPlayer: View {
       return
     }
     surface = web
-    message = "Loading player…"
-    var started = false
+    message = "Loading " + attempt.mode.rawValue + " player…"
     var elapsed = 0
     while !Task.isCancelled {
       try? await Task.sleep(for: .seconds(1))
       guard !Task.isCancelled else { return }
       elapsed += 1
       let state = MatchViewStatus(web)
+      #if os(tvOS)
+        let flags = MatchViewCapabilities(web)
+        if !flags.isEmpty && flags != capabilities { capabilities = flags }
+      #endif
       #if DEBUG && os(tvOS)
         if deck.testing {
-          let flags = MatchViewCapabilities(web)
-          if !flags.isEmpty || elapsed >= 12 {
+          if hlsTest {
+            if state == "decoded" || state == "nofixture" || elapsed >= 18 {
+              message = "HLS test " + state
+              return
+            }
+          } else if !flags.isEmpty || elapsed >= 12 {
             message = "WebKit probe " + (flags.isEmpty ? state : flags)
             return
           }
@@ -219,10 +317,13 @@ private struct MatchPlayer: View {
         }
       #endif
       switch state {
+      case "format" where !attempt.started:
+        handleFormatFailure()
+        return
       case "playing":
         message = "Playing"
-        if !started {
-          started = true
+        if !attempt.started {
+          _ = attempt.observe(state)
           controls = false
         }
       case "unavailable", "ended":
@@ -231,9 +332,9 @@ private struct MatchPlayer: View {
       case "ready" where elapsed < 17, "server" where elapsed < 17:
         message = "Waiting for video • Press play if needed"
       default:
-        if elapsed >= 17 {
+        if !attempt.started && elapsed >= 17 {
           controls = true
-          message = "Video not confirmed. Try Play, Servers or the browser handoff."
+          message = "Video not confirmed. Press Play or switch modes in Player."
         }
       }
     }

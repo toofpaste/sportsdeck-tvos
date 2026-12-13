@@ -101,7 +101,7 @@ def validate(filename, expected=None):
         binary = z.getinfo(root + "SportsDeck")
         require(binary.external_attr >> 16 & 0o111, "Permissions")
         macho(z.read(binary))
-        for item in ["Assets.car", "THIRD_PARTY_NOTICES.txt"] + [
+        for item in ["Assets.car", "THIRD_PARTY_NOTICES.txt", "MatchTV.js", "NativeHLS.js"] + [
             f"demo{i}.mp4" for i in range(1, 5)
         ]:
             require(z.getinfo(root + item).file_size > 80, item)

@@ -178,8 +178,10 @@ struct Home: View {
         .frame(width: 1480, alignment: .leading).padding(.leading, 40)
       HStack(spacing: 36) {
         if game != nil || channel != nil {
-          if let web, !deck.adding {
-            WebFeedButton(match: web).prefersDefaultFocus(true, in: region)
+          if let web, let game, !deck.adding {
+            WebFeedButton(match: web, native: native ? {
+              deck.play(deck.latest(game))
+            } : nil).prefersDefaultFocus(true, in: region)
           } else {
             SpotlightAction(
               title: unavailable

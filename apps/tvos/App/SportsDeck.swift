@@ -164,7 +164,9 @@ struct EventDetail: View {
         }
         if let match = deck.webMatch(game) {
           HStack {
-            if match.available(deck.now) { WebFeedButton(match: match) }
+            if match.available(deck.now) {
+              WebFeedButton(match: match, native: deck.candidates(game).isEmpty ? nil : { launch() })
+            }
             Text("EmbedSE • " + match.serverSummary).font(.caption).foregroundStyle(Color.sea)
           }
           Text(

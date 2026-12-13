@@ -2,6 +2,9 @@
 #import <TargetConditionals.h>
 #if TARGET_OS_TV
 #import <dlfcn.h>
+#if DEBUG && TARGET_OS_SIMULATOR && __has_include("HLSFixture.h")
+#import "HLSFixture.h"
+#endif
 #else
 #import <WebKit/WebKit.h>
 #endif
@@ -145,13 +148,18 @@ UIView *MatchViewCreate(NSURL *url) {
             config.mediaTypesRequiringUserActionForPlayback = 0;
 #if TARGET_OS_TV
         ConfigureTVMedia(config);
-        // Only a Play/Pause press from our own parent frame can control the video.
-        NSString *js = @"if(location.origin==='https://embedse.com'&&parent!==window){"
-            "addEventListener('message',e=>{if(e.source!==parent||e.origin!=='https://toofpaste.github.io'||e.data!=='deck-toggle')return;"
-            "const v=document.querySelector('video');if(v){if(v.paused)v.play().catch(()=>{});else v.pause()}"
-            "else document.querySelector('button[aria-label=\"Play\"]')?.click()})}";
+        NSURL *scriptURL = [NSBundle.mainBundle URLForResource:@"MatchTV" withExtension:@"js"];
+        NSString *js = scriptURL ? [NSString stringWithContentsOfURL:scriptURL encoding:NSUTF8StringEncoding error:nil] : nil;
+        NSURL *nativeURL = [NSBundle.mainBundle URLForResource:@"NativeHLS" withExtension:@"js"];
+        NSString *adapter = nativeURL ? [NSString stringWithContentsOfURL:nativeURL encoding:NSUTF8StringEncoding error:nil] : nil;
+        if (!mobile && adapter.length) {
+            NSString *native = [NSString stringWithFormat:
+                @"\nif(location.origin==='https://embedse.com' && location.pathname.startsWith('/m/')"
+                " && window!==top && parent===top){(%@)(url=>url.protocol==='https:');}", adapter];
+            js = [js stringByAppendingString:native];
+        }
         Class scriptType = NSClassFromString(@"WKUserScript");
-        if (scriptType) {
+        if (scriptType && js.length) {
             id script = [(id<MatchScript>)[scriptType alloc] initWithSource:js injectionTime:0 forMainFrameOnly:NO];
             [(id<MatchScript>)config.userContentController addUserScript:script];
         }
@@ -171,6 +179,25 @@ UIView *MatchViewCreate(NSURL *url) {
                 @"Mozilla/5.0 (iPhone; CPU iPhone OS %@ like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148", version];
         }
 #if DEBUG
+        if ([NSProcessInfo.processInfo.arguments containsObject:@"--tv-hls-probe"]) {
+#ifdef DECK_DEMO_PORT
+            NSString *html = [NSString stringWithFormat:
+                @"<!doctype html><title>SportsDeck • preparing</title>"
+                "<video muted playsinline style='width:100vw;height:100vh'></video><script>"
+                "const src='http://127.0.0.1:%d/demo.m3u8';"
+                "window.Hls=class {static isSupported(){return false} static Events={MANIFEST_PARSED:'ready',ERROR:'failed'}};"
+                "(%@)(url=>url.href===src);"
+                "const v=document.querySelector('video');"
+                "v.ontimeupdate=()=>{if(v.videoWidth===160 && v.currentTime>0.25)document.title='SportsDeck • decoded'};"
+                "v.onerror=()=>document.title='SportsDeck • error-'+v.error.code;"
+                "const h=new Hls();h.on('ready',()=>v.play().catch(()=>document.title='SportsDeck • blocked'));"
+                "h.loadSource(src);h.attachMedia(v);</script>", DECK_DEMO_PORT, adapter];
+#else
+            NSString *html = @"<!doctype html><title>SportsDeck • nofixture</title>";
+#endif
+            [surface.web loadHTMLString:html baseURL:url];
+            return surface;
+        }
         if ([NSProcessInfo.processInfo.arguments containsObject:@"--tv-web-probe"]) {
             [surface.web loadHTMLString:@"<!doctype html><title>SportsDeck • ready</title><video playsinline></video>"
                                 baseURL:url];

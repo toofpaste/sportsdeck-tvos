@@ -102,7 +102,8 @@ extension RemoteTests {
     XCTAssertTrue(watch.hasFocus)
     remote.press(.select)
     let result = app.staticTexts.matching(
-      NSPredicate(format: "label BEGINSWITH 'WebKit probe ' OR label BEGINSWITH 'Web player unsupported'")
+      NSPredicate(
+        format: "label BEGINSWITH 'WebKit probe ' OR label BEGINSWITH 'Web player unsupported'")
     ).firstMatch
     XCTAssertTrue(result.waitForExistence(timeout: 25), app.debugDescription)
     print("TV media probe (mobile, HLS, MSE, MMS) = \(result.label)")
@@ -110,5 +111,59 @@ extension RemoteTests {
       throw XCTSkip("Simulator has no usable embedded browser")
     }
     XCTAssertTrue(result.label.hasPrefix("WebKit probe 1"))
+  }
+}
+
+extension RemoteTests {
+  func testFormatRetryAndHandoff() {
+    let app = XCUIApplication()
+    app.launchArguments = ["--demo", "--embed-fixture", "--format-error"]
+    app.launch()
+    let watch = app.buttons["web-watch"].firstMatch
+    XCTAssertTrue(watch.waitForExistence(timeout: 20))
+    let remote = XCUIRemote.shared
+    if !watch.hasFocus { remote.press(.down) }
+    if !watch.hasFocus { remote.press(.left) }
+    XCTAssertTrue(watch.hasFocus)
+    remote.press(.select)
+    XCTAssertTrue(app.buttons["Choose another server"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Apple TV • HLS"].exists)
+    XCTAssertTrue(app.staticTexts["Scan with iPhone"].exists)
+    XCTAssertFalse(app.buttons["Watch matched TV feed"].exists)
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "Format-recovery"
+    shot.lifetime = .keepAlways
+    add(shot)
+    remote.press(.menu)
+    XCTAssertTrue(watch.waitForExistence(timeout: 6))
+  }
+}
+
+extension RemoteTests {
+  func testNativeWebVideo() throws {
+    let app = XCUIApplication()
+    app.launchArguments = ["--demo", "--embed-fixture", "--tv-hls-probe"]
+    app.launch()
+    let watch = app.buttons["web-watch"].firstMatch
+    XCTAssertTrue(watch.waitForExistence(timeout: 20))
+    let remote = XCUIRemote.shared
+    if !watch.hasFocus { remote.press(.down) }
+    if !watch.hasFocus { remote.press(.left) }
+    XCTAssertTrue(watch.hasFocus)
+    remote.press(.select)
+    let result = app.staticTexts.matching(
+      NSPredicate(
+        format: "label BEGINSWITH 'HLS test ' OR label BEGINSWITH 'Web player unsupported'")
+    ).firstMatch
+    XCTAssertTrue(result.waitForExistence(timeout: 30), app.debugDescription)
+    print("Native video result = \(result.label)")
+    if result.label == "HLS test nofixture" || result.label.hasPrefix("Web player unsupported") {
+      throw XCTSkip("Needs the loopback fixture in scripts/ci/build-tvos.sh and tvOS WebKit")
+    }
+    XCTAssertEqual(result.label, "HLS test decoded")
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "Native-HLS"
+    shot.lifetime = .keepAlways
+    add(shot)
   }
 }
