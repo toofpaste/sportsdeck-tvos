@@ -125,13 +125,16 @@ extension TouchTests {
 
 extension TouchTests {
   func testPremiumApprovalAndFeeds() {
-    launch()
+    launch(["--premium-transition"])
     tap("Settings")
     tap("premium-open")
     XCTAssertTrue(
       app.staticTexts["premium-code"].waitForExistence(timeout: 15), app.debugDescription)
     XCTAssertTrue(app.buttons["New code"].exists)
     capture("iPhone-Premium")
+    XCTAssertTrue(app.buttons["premium-game"].waitForExistence(timeout: 30), app.debugDescription)
+    XCTAssertFalse(app.staticTexts["premium-code"].exists)
+    XCTAssertTrue(app.buttons["premium-signout"].exists)
     tap("Close Premium")
     app.terminate()
     launch(["--premium-linked"])
