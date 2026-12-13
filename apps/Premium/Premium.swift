@@ -46,6 +46,8 @@ private struct PremiumScreen: View {
   @State private var web: UIView?
   @State private var checked = false
   @State private var signingIn = false
+  @State private var tried = Set<String>()
+  @State private var fallback: String?
   @State private var code = ""
   @State private var expires = ""
   @State private var message = ""
@@ -60,7 +62,7 @@ private struct PremiumScreen: View {
   @State private var actualMute: Bool?
   @State private var previousAudio: UUID?
   @State private var openMatch = true
-  private var host: String { StreamEast.home(mirror).host ?? StreamEast.preferred }
+  private var host: String { StreamEast.home(fallback ?? mirror).host ?? StreamEast.preferred }
   #if os(tvOS)
     private let spacing: CGFloat = 30
   #else
@@ -87,7 +89,13 @@ private struct PremiumScreen: View {
           case .problem:
             Spacer()
             Text(message).multilineTextAlignment(.center).font(.headline)
-            Button("Try again") { begin(.account) }
+            HStack(spacing: spacing) {
+              Button("Try again") { reconnect() }
+              Button("New sign-in code") {
+                signingIn = false
+                begin(.device)
+              }
+            }
             Spacer()
           default:
             Spacer()
@@ -97,7 +105,7 @@ private struct PremiumScreen: View {
                 ? "Signing out…"
                 : step == .account
                   ? "Checking StreamEast…"
-                  : step == .game ? "Finding Premium feeds…" : "Loading live games…")
+                  : step == .game ? "Finding Premium feeds…" : "Loading games on " + host + "…")
             Spacer()
           }
         }.padding(.horizontal, spacing).padding(.vertical, spacing / 2)
@@ -172,7 +180,7 @@ private struct PremiumScreen: View {
               mirror = site
               choosingMirror = false
               openMatch = true
-              begin(.account)
+              reconnect()
             } label: {
               HStack {
                 Text(site)
@@ -211,7 +219,7 @@ private struct PremiumScreen: View {
             Text(expires).monospacedDigit().font(.caption)
           }
         } else {
-          Text("Requesting code…").font(.headline)
+          Text(signingIn ? "Finishing sign-in…" : "Requesting code…").font(.headline)
         }
         HStack(spacing: spacing) {
           #if os(iOS)
@@ -332,8 +340,29 @@ private struct PremiumScreen: View {
     code = ""
     expires = ""
   }
+  private func reconnect() {
+    fallback = nil
+    signingIn = false
+    checked = false
+    tried.removeAll()
+    begin(.account)
+  }
+
   private func begin(_ newStep: Step) {
-    closePage()
+    // Preserve the first-party browsing context throughout the device handoff.
+    // A new view for playback still gets its own media policy in the same profile.
+    if [.account, .device, .home].contains(step) && [.account, .device, .home].contains(newStep) {
+      code = ""
+      expires = ""
+    } else {
+      closePage()
+    }
+    if newStep == .device {
+      checked = false
+      signingIn = false
+      tried.removeAll()
+      fallback = nil
+    }
     step = newStep
     message = ""
     controls = true
@@ -365,6 +394,33 @@ private struct PremiumScreen: View {
       } else {
         fail("Could not remove this session. Try Sign out again.")
       }
+    }
+  }
+  private func recover(_ reason: String) {
+    switch step {
+    case .device where signingIn || !code.isEmpty:
+      signingIn = true
+      begin(.account)
+    case .account:
+      // Some TV sessions are permitted to watch but cannot load account settings.
+      // Only accept the mirror if it independently reports a signed-in account.
+      begin(.home)
+    case .home:
+      tried.insert(host)
+      if tried.count < 3,
+        let next = ["v2.streameast.ph", "v2.streameast.ga", "v2.streameast.fi"].first(where: {
+          !tried.contains($0)
+        })
+      {
+        fallback = next
+        begin(.home)
+        return
+      }
+      fail("Live games • " + host + " • " + reason + ". Switch websites or try again.")
+    default:
+      let location =
+        step == .device ? "Device approval" : step == .game ? "Premium feeds" : "Premium player"
+      fail(location + " • " + reason + ". Please try again.")
     }
   }
   private func fail(_ reason: String) {
@@ -412,13 +468,21 @@ private struct PremiumScreen: View {
       command = step == .watch ? "status" : "game"
     default: return
     }
-    guard let page = PremiumCreate(url, StreamEast.hosts, step == .watch, deck.testing) else {
-      fail(
-        "The StreamEast browser is unavailable on this device. Use your Premium M3U + HLS playlist in Direct sources."
-      )
-      return
+    let page: UIView
+    if let current = web, [.account, .device, .home].contains(step), PremiumNavigate(current, url) {
+      page = current
+    } else {
+      closePage()
+      guard let created = PremiumCreate(url, StreamEast.hosts, step == .watch, deck.testing) else {
+        fail(
+          "The StreamEast browser is unavailable on this device. Use your Premium M3U + HLS playlist in Direct sources."
+        )
+        return
+      }
+      page = created
+      web = page
     }
-    web = page
+    var readErrors = 0
     var ticks = 0
     var started = false
     var requestedSound = false
@@ -429,16 +493,24 @@ private struct PremiumScreen: View {
       let answer = await read(page, command)
       guard !Task.isCancelled, web === page else { return }
       ticks += 1
+      if answer == nil || answer?.state == "reading" {
+        readErrors += 1
+        if readErrors < 5 { continue }
+        recover("Cannot read page")
+        return
+      }
+      readErrors = 0
       switch answer?.state {
       case "login":
-        linked = false
-        checked = false
-        if signingIn {
-          signingIn = false
-          fail(
-            "StreamEast could not confirm your sign-in. Check that you approved this device with your Premium account."
-          )
+        if step == .account && signingIn {
+          if ticks < 4 { continue }
+          begin(.home)
+        } else if step == .home && (checked || signingIn) {
+          recover("Website requested sign-in")
+        } else if step == .device {
+          fail("StreamEast requested another sign-in. Try a new code.")
         } else {
+          linked = false
           begin(.device)
         }
         return
@@ -472,11 +544,24 @@ private struct PremiumScreen: View {
         )
         return
       case "guest":
-        fail(
-          "This website didn’t pick up your StreamEast session. Switch websites or sign out and connect again."
-        )
+        if ticks < 4 { continue }
+        if step == .home && !signingIn && !checked {
+          linked = false
+          begin(.device)
+        } else {
+          recover("Website did not confirm sign-in")
+        }
         return
-      case "home" where step == .home && checked:
+      case "home" where step == .home:
+        guard checked || answer?.signedIn == true else {
+          recover("Website did not confirm sign-in")
+          return
+        }
+        checked = true
+        linked = true
+        signingIn = false
+        mirror = host
+        tried.removeAll()
         games = StreamEast.listings(answer?.rows)
         if openMatch {
           openMatch = false
@@ -513,10 +598,14 @@ private struct PremiumScreen: View {
           message = "Press Play to start"
         }
         continue
-      case "failed", nil:
-        fail("StreamEast could not load this page. Retry or choose another website.")
+      case "failed":
+        recover(answer?.reason ?? "Page unavailable")
         return
       default: break
+      }
+      if step == .account && ticks >= 10 {
+        recover("Account page unavailable")
+        return
       }
       if step == .watch {
         message =
@@ -524,7 +613,7 @@ private struct PremiumScreen: View {
           ? "Opening Premium player…" : "Video not confirmed. Press Play or choose another feed."
         if ticks == 24 { controls = true }
       } else if ticks >= 40 {
-        fail("StreamEast took too long to respond. Check your connection or try another website.")
+        recover("Request timed out")
         return
       }
     }

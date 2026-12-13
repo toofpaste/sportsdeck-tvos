@@ -30,6 +30,8 @@ enum StreamEast {
 
   struct Page: Decodable {
     let state: String
+    var reason: String?
+    var signedIn: Bool?
     var code: String?
     var countdown: String?
     var rows: [Listing]?

@@ -62,7 +62,10 @@ static id<SEStore> Store(void) {
 @property(nonatomic,copy) NSString *script;
 @property(nonatomic) BOOL completed;
 @property(nonatomic) BOOL approving;
-@property(nonatomic) BOOL failed;
+@property(nonatomic,copy) NSString *failure;
+@property(nonatomic) NSUInteger revision;
+@property(nonatomic) BOOL committed;
+@property(nonatomic) BOOL simulatedApproval;
 @property(nonatomic) BOOL fixture;
 @end
 @implementation SEPanel
@@ -74,14 +77,14 @@ static id<SEStore> Store(void) {
     if (!url) return NO;
     if (self.fixture && [url.absoluteString isEqualToString:@"about:blank"]) return YES;
     if (!main && [url.absoluteString isEqualToString:@"about:blank"]) return YES;
-    if (![url.scheme.lowercaseString isEqualToString:@"https"] || url.user || url.password || url.port) return NO;
+    if (![url.scheme.lowercaseString isEqualToString:@"https"] || url.user || url.password ||
+        (url.port && url.port.integerValue != 443)) return NO;
     NSString *host = url.host.lowercaseString;
-    if ([host isEqualToString:@"auth.streamea.st"]) {
-        if (!main) return [url.path isEqualToString:@"/sso-frame.php"];
-        return [@[@"/tv", @"/tv/", @"/login", @"/login/", @"/my-account", @"/my-account/", @"/device/login", @"/SsoHandoff.php", @"/"] containsObject:url.path];
-    }
-    if (![self.mirrors containsObject:host]) return NO;
-    return !main || [url.path isEqual:self.requestedPath] || [url.path isEqual:@"/connect.php"] || [url.path isEqual:@"/"];
+    // The provider chooses the path for each SSO redirect. Constrain origins
+    // and methods instead of pinning the intermediate route names.
+    if ([host isEqualToString:@"auth.streamea.st"]) return YES;
+    if (!main && [host isEqualToString:@"challenges.cloudflare.com"]) return YES;
+    return [self.mirrors containsObject:host];
 }
 - (void)webView:(id)web decidePolicyForNavigationAction:(id)action decisionHandler:(void (^)(NSInteger))done {
     BOOL allowed = NO;
@@ -89,11 +92,19 @@ static id<SEStore> Store(void) {
         id frame = [action valueForKey:@"targetFrame"];
         NSURLRequest *request = [action valueForKey:@"request"];
         BOOL main = [[frame valueForKey:@"mainFrame"] boolValue];
-        allowed = frame && ![[action valueForKey:@"shouldPerformDownload"] boolValue] && [self allows:request.URL main:main];
-        if (main && allowed && [request.URL.host isEqual:@"auth.streamea.st"] && [request.URL.path isEqual:@"/device/login"])
+        allowed = frame && ![[action valueForKey:@"shouldPerformDownload"] boolValue] &&
+            [self allows:request.URL main:main] && (!main || self.fixture || [request.HTTPMethod isEqual:@"GET"]);
+        if (main && allowed && [request.URL.host.lowercaseString isEqual:@"auth.streamea.st"] &&
+            [request.URL.path isEqual:@"/device/login"]) {
+            // Invalidate the old page immediately, before WebKit starts the load.
+            // A poll of the QR page must not tear down the approval request.
+            self.revision++;
+            self.completed = NO;
+            self.committed = NO;
             self.approving = YES;
-        if (main && !allowed) self.failed = YES;
-    } @catch (NSException *exception) { self.failed = YES; }
+        }
+        if (main && !allowed && !self.committed) self.failure = @"blocked";
+    } @catch (NSException *exception) { allowed = NO; }
     done(allowed ? 1 : 0);
 }
 - (void)webView:(id)web decidePolicyForNavigationResponse:(id)navigation decisionHandler:(void (^)(NSInteger))done {
@@ -102,25 +113,41 @@ static id<SEStore> Store(void) {
         NSURLResponse *response = [navigation valueForKey:@"response"];
         BOOL main = [[navigation valueForKey:@"forMainFrame"] boolValue];
         allowed = [self allows:response.URL main:main];
-        if (main && [response isKindOfClass:NSHTTPURLResponse.class] && ((NSHTTPURLResponse *)response).statusCode >= 400) allowed = NO;
-        if (main && !allowed) self.failed = YES;
-    } @catch (NSException *exception) { self.failed = YES; }
+        if (main && !allowed) self.failure = @"blocked";
+        if (main && allowed && [response isKindOfClass:NSHTTPURLResponse.class]) {
+            NSInteger status = ((NSHTTPURLResponse *)response).statusCode;
+            if (status >= 400) {
+                self.failure = [NSString stringWithFormat:@"HTTP %ld", (long)status];
+                allowed = NO;
+            }
+        }
+    } @catch (NSException *exception) { allowed = NO; }
     done(allowed ? 1 : 0);
 }
-- (void)webView:(id)web didStartProvisionalNavigation:(id)nav { self.completed = NO; }
+- (void)webView:(id)web didStartProvisionalNavigation:(id)nav {
+    self.revision++;
+    self.committed = NO;
+    self.completed = NO;
+    self.failure = nil;
+}
+- (void)webView:(id)web didCommitNavigation:(id)nav {
+    self.committed = YES;
+    self.failure = nil;
+}
 - (void)webView:(id)web didFinishNavigation:(id)nav { self.completed = YES; }
 - (void)webView:(id)web didFailNavigation:(id)nav withError:(NSError *)error {
-    if (error.code != NSURLErrorCancelled) self.failed = YES;
+    if (error.code != NSURLErrorCancelled && !self.failure && !self.committed)
+        self.failure = [NSString stringWithFormat:@"network %ld", (long)error.code];
 }
 - (void)webView:(id)web didFailProvisionalNavigation:(id)nav withError:(NSError *)error {
-    if (error.code != NSURLErrorCancelled) self.failed = YES;
+    [self webView:web didFailNavigation:nav withError:error];
 }
-- (void)webViewWebContentProcessDidTerminate:(id)web { self.failed = YES; }
+- (void)webViewWebContentProcessDidTerminate:(id)web { self.failure = @"browser closed"; }
 @end
 
 #if DEBUG && TARGET_OS_SIMULATOR
-static NSString *Fixture(NSURL *url) {
-    BOOL linked = [NSProcessInfo.processInfo.arguments containsObject:@"--premium-linked"];
+static NSString *Fixture(NSURL *url, BOOL approved) {
+    BOOL linked = approved || [NSProcessInfo.processInfo.arguments containsObject:@"--premium-linked"];
     NSString *head = @"<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'\">";
     NSString *body;
     if ([url.host isEqual:@"auth.streamea.st"]) {
@@ -128,9 +155,13 @@ static NSString *Fixture(NSURL *url) {
         else body = linked ? @"<title>My Account</title><a href='/logout/'>Sign out</a>" :
             @"<input type='password' autocomplete='current-password'><a href='/auth/google'>Google</a>";
     } else if ([url.path isEqual:@"/"]) {
-        body = @"<div id='se-live-matches'><a class='m-card--live' href='/nba/stars-waves/' data-team-names='Stars|Waves'></a></div>";
+        body = @"<a href='https://auth.streamea.st/my-account/'>My Account</a><div id='se-live-matches'><a class='m-card--live' href='/nba/stars-waves/' data-team-names='Stars|Waves'></a></div>";
     } else {
         body = @"<li class='se-stream is-pro'><a class='se-stream__link' href='/nba/stars-waves/3'><span class='se-stream__name'>Stars HD</span></a></li>";
+    }
+    if (approved && [url.host isEqual:@"auth.streamea.st"] && ![url.path isEqual:@"/tv"]) {
+        // A signed-in mirror can be usable even if the optional account page is down.
+        body = @"<title>Temporarily unavailable</title>";
     }
     return [head stringByAppendingString:body];
 }
@@ -149,7 +180,6 @@ UIView *PremiumCreate(NSURL *url, NSSet<NSString *> *mirrors, BOOL playback, BOO
             config.mediaTypesRequiringUserActionForPlayback = playback ? 0 : NSUIntegerMax;
         SEPanel *surface = [[SEPanel alloc] initWithFrame:CGRectZero];
         surface.mirrors = mirrors;
-        surface.requestedPath = url.path;
         if (![surface allows:url main:YES] || url.query || url.fragment) return nil;
         NSURL *script = [NSBundle.mainBundle URLForResource:@"StreamEast" withExtension:@"js"];
         if (script) surface.script = [NSString stringWithContentsOfURL:script encoding:NSUTF8StringEncoding error:nil];
@@ -163,34 +193,86 @@ UIView *PremiumCreate(NSURL *url, NSSet<NSString *> *mirrors, BOOL playback, BOO
         surface.web.accessibilityElementsHidden = YES;
         [surface addSubview:surface.web];
 #if DEBUG && TARGET_OS_SIMULATOR
-        if (fixture) {
-            surface.fixture = YES;
-            [surface.web loadHTMLString:Fixture(url) baseURL:url];
-            return surface;
+        surface.fixture = fixture;
+#endif
+        return PremiumNavigate(surface, url) ? surface : nil;
+    } @catch (NSException *exception) { return nil; }
+}
+
+BOOL PremiumNavigate(UIView *surface, NSURL *url) {
+    SEPanel *panel = (SEPanel *)surface;
+    @try {
+        if (!panel.web || ![panel allows:url main:YES] || url.query || url.fragment) return NO;
+        panel.revision++;
+        panel.completed = NO;
+        panel.committed = NO;
+        panel.failure = nil;
+        panel.approving = NO;
+        panel.requestedPath = url.path;
+#if DEBUG && TARGET_OS_SIMULATOR
+        if (panel.fixture) {
+            if (panel.simulatedApproval && [url.host isEqual:@"v2.streameast.ph"]) {
+                panel.failure = @"HTTP 503";
+                return YES;
+            }
+            [panel.web loadHTMLString:Fixture(url, panel.simulatedApproval) baseURL:url];
+            return YES;
         }
 #endif
-        [surface.web loadRequest:[NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20]];
-        return surface;
-    } @catch (NSException *exception) { return nil; }
+        return [panel.web loadRequest:[NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20]] != nil;
+    } @catch (NSException *exception) { return NO; }
 }
 
 void PremiumRead(UIView *surface, NSString *command, void (^reply)(NSString *json)) {
     SEPanel *panel = (SEPanel *)surface;
-    NSString *failure = @"{\"state\":\"failed\"}";
-    if (panel.approving && (panel.completed || panel.failed)) { reply(@"{\"state\":\"check\"}"); return; }
-    if (panel.failed || !panel.web) { reply(failure); return; }
-    if (!panel.completed) { reply(@"{\"state\":\"wait\"}"); return; }
+    NSString *waiting = @"{\"state\":\"wait\"}";
+    if (panel.approving) {
+        reply(panel.completed || panel.failure ? @"{\"state\":\"check\"}" : waiting);
+        return;
+    }
+    if (panel.failure) {
+        // Only fixed labels and numeric codes, never URLs or error descriptions.
+        reply([NSString stringWithFormat:@"{\"state\":\"failed\",\"reason\":\"%@\"}", panel.failure]);
+        return;
+    }
+    if (!panel.web || !panel.committed) { reply(waiting); return; }
     @try {
         if (![panel allows:panel.web.URL main:YES] ||
             ![@[@"auth",@"home",@"game",@"status",@"toggle",@"mute",@"unmute"] containsObject:command]) {
-            reply(failure);
+            reply(@"{\"state\":\"failed\",\"reason\":\"blocked\"}");
             return;
         }
+        if (![command isEqual:@"auth"] && ![command isEqual:@"home"] &&
+            ![panel.web.URL.path isEqual:panel.requestedPath] && !panel.fixture) {
+            reply(panel.completed ? @"{\"state\":\"failed\",\"reason\":\"game redirected\"}" : waiting);
+            return;
+        }
+        NSUInteger revision = panel.revision;
         NSString *source = [NSString stringWithFormat:@"JSON.stringify((%@)('%@'))",panel.script,command];
         [panel.web evaluateJavaScript:source completionHandler:^(id result, NSError *error) {
-            reply([result isKindOfClass:NSString.class] && [result length] <= 400000 ? result : failure);
+            if (panel.revision != revision || !panel.web) { reply(waiting); return; }
+            if (error || ![result isKindOfClass:NSString.class] || [result length] > 400000) {
+                reply(@"{\"state\":\"reading\"}");
+                return;
+            }
+#if DEBUG && TARGET_OS_SIMULATOR
+            if (panel.fixture && !panel.simulatedApproval && [panel.requestedPath isEqual:@"/tv"] &&
+                [NSProcessInfo.processInfo.arguments containsObject:@"--premium-transition"]) {
+                panel.simulatedApproval = YES;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+                    if (!panel.web || panel.revision != revision) return;
+                    panel.approving = YES;
+                    panel.completed = NO;
+                    panel.revision++;
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+                        panel.completed = YES;
+                    });
+                });
+            }
+#endif
+            reply(result);
         }];
-    } @catch (NSException *exception) { reply(failure); }
+    } @catch (NSException *exception) { reply(@"{\"state\":\"reading\"}"); }
 }
 
 void PremiumClose(UIView *surface) {

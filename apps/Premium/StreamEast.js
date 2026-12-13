@@ -5,6 +5,7 @@ function streamEast(command) {
   const page = new URL(location.protocol === "https:" ? location.href : document.baseURI);
   const one = (selector, root = document) => root.querySelector(selector);
   const text = node => (node?.textContent || "").trim().slice(0, 160);
+  if (document.readyState === "loading") return {state:"wait"};
   if (page.hostname === "auth.streamea.st") {
     if (/^\/login\/?$/.test(page.pathname)) return {state:"login"};
     if (/^\/my-account\/?$/.test(page.pathname)) {
@@ -36,7 +37,8 @@ function streamEast(command) {
   if (membership === "0") return {state:"membership"};
   if (command === "home" && one("#se-live-matches")) {
     const cards = Array.from(document.querySelectorAll(".m-card--live")).slice(0,500);
-    return {state:"home",rows:cards.map(card => {
+    const signedIn = Boolean(one('a[href*="/my-account"],a[href*="/logout"],form[action*="/logout"]'));
+    return {state:"home",signedIn,rows:cards.map(card => {
       const link = card.matches("a") ? card : one("a.m-card__link",card);
       const teams = (card.dataset.teamNames || "").split("|").map(t => t.trim().slice(0,100));
       const name = teams.length === 2 ? teams.join(" vs ") : text(one(".m-card__title",card)) || link?.getAttribute("aria-label");
