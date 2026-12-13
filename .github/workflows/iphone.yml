@@ -1,0 +1,58 @@
+name: SportsDeck for iPhone
+on:
+  push:
+    branches: [ios]
+  pull_request:
+    branches: [ios]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: source scripts/ci/toolchain.env && swift test
+      - run: apps/ios/ci/build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: iphone-screens
+          path: captures/
+          retention-days: 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone-device
+          path: out/
+          if-no-files-found: error
+  hub:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.9
+          enable-cache: true
+          cache-dependency-glob: services/hub/uv.lock
+      - working-directory: services/hub
+        run: |
+          uv sync --frozen --all-extras
+          uv run --frozen --all-extras python -m pytest -q
+          node --check static/app.js
+      - run: |
+          bash -n apps/ios/ci/build.sh
+      - run: services/hub/.venv/bin/python scripts/ci/package-hub.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone-hub
+          path: bundle/
+          if-no-files-found: error

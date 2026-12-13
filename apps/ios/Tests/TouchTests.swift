@@ -1,0 +1,105 @@
+import XCTest
+
+final class TouchTests: XCTestCase {
+  let app = XCUIApplication()
+
+  override func setUp() {
+    super.setUp()
+    continueAfterFailure = false
+  }
+
+  func launch(_ extra: [String] = []) {
+    app.launchArguments = ["--demo"] + extra
+    app.launch()
+    XCUIDevice.shared.orientation = .landscapeLeft
+    XCTAssertTrue(app.buttons["primary-watch"].waitForExistence(timeout: 20))
+    XCTAssertGreaterThan(app.windows.firstMatch.frame.width, app.windows.firstMatch.frame.height)
+  }
+
+  func tap(_ id: String) {
+    let button = app.buttons[id].firstMatch
+    XCTAssertTrue(button.waitForExistence(timeout: 8), "Missing \(id)")
+    button.tap()
+  }
+
+  func capture(_ name: String) {
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = name
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
+  func testLandscapeMultiview() {
+    launch()
+    XCTAssertTrue(app.buttons["primary-watch"].label.contains("Watch best feed"))
+    capture("iPhone-Home")
+    tap("primary-watch")
+    XCTAssertTrue(app.buttons["Add game"].waitForExistence(timeout: 10))
+    let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tile-demo'"))
+      .firstMatch.identifier
+    let others = (1...4).filter { first != "tile-demo\($0)" }
+    for n in others {
+      tap("Add game")
+      tap("Guide")
+      tap("Demo \(n)")
+      XCTAssertTrue(app.buttons["tile-demo\(n)"].waitForExistence(timeout: 8))
+    }
+    XCTAssertFalse(app.buttons["Add game"].exists)
+    let last = app.buttons["tile-demo\(others.last!)"]
+    last.tap()
+    let playing = NSPredicate(
+      format: "value CONTAINS[c] 'Sound on' AND value CONTAINS[c] 'playing'")
+    expectation(for: playing, evaluatedWith: last)
+    waitForExpectations(timeout: 15)
+    XCTAssertEqual(
+      app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tile-demo'")).count, 4)
+    XCTAssertEqual(app.buttons.matching(identifier: "Mute").count, 1)
+    capture("iPhone-Multiview")
+    tap("Save layout")
+    tap("Stop Playback")
+    tap("Library")
+    tap("Restore multiview")
+    XCTAssertTrue(app.buttons["tile-demo4"].waitForExistence(timeout: 8))
+    tap("Stop Playback")
+  }
+
+  func testLeagueGuideAndSettings() {
+    launch()
+    tap("Sports")
+    tap("redzone")
+    XCTAssertTrue(app.staticTexts["No RedZone feed connected"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["Community links"].exists)
+    capture("iPhone-RedZone")
+    tap("Done")
+    tap("Guide")
+    XCTAssertTrue(app.buttons["Demo 1"].waitForExistence(timeout: 6))
+    capture("iPhone-Guide")
+    tap("Search")
+    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5))
+    tap("Settings")
+    XCTAssertTrue(app.switches["Synthetic demo"].waitForExistence(timeout: 6))
+    tap("Home")
+    tap("Details & feeds")
+    XCTAssertTrue(app.buttons["Watch Best Source"].waitForExistence(timeout: 8))
+    tap("Watch Best Source")
+    tap("Pause")
+    tap("Play")
+    tap("Browse")
+    tap("Return to player")
+    tap("Stop Playback")
+  }
+
+  func testUnmatchedNBA() {
+    launch(["--empty-nba-guide"])
+    XCTAssertTrue(app.buttons["primary-watch"].label.contains("Where to watch"))
+    tap("primary-watch")
+    XCTAssertTrue(app.staticTexts["No playable source available"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.buttons["Community links"].exists)
+    XCTAssertFalse(app.buttons["Watch Best Source"].exists)
+    capture("iPhone-NBA")
+    tap("Community links")
+    XCTAssertTrue(app.staticTexts["No matching community links"].waitForExistence(timeout: 6))
+    tap("Done")
+    XCTAssertTrue(app.buttons["primary-watch"].waitForExistence(timeout: 6))
+  }
+}

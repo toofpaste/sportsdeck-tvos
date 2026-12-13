@@ -1,0 +1,67 @@
+name: SportsDeckPhone
+options:
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    MARKETING_VERSION: '0.1.0'
+    CURRENT_PROJECT_VERSION: '1'
+    TARGETED_DEVICE_FAMILY: '1'
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  SportsDeck:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - ../../Sources/Deck
+      - ../../THIRD_PARTY_NOTICES.txt
+      # Compile only the shared model, AVPlayer coordinator and original artwork.
+      - ../tvos/App/Deck.swift
+      - ../tvos/App/Player.swift
+      - ../tvos/App/Sources.swift
+      - ../tvos/App/Night.png
+      - ../tvos/App/demo1.mp4
+      - ../tvos/App/demo2.mp4
+      - ../tvos/App/demo3.mp4
+      - ../tvos/App/demo4.mp4
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tv.sportsdeck.iphone
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/../../Sources/CZlib"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: SportsDeck
+        UILaunchScreen: {}
+        UIStatusBarHidden: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: Connect to your SportsDeck companion and local media sources.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoadsForMedia: true
+  TouchTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: SportsDeck
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tv.sportsdeck.iphone.tests
+        TEST_TARGET_NAME: SportsDeck
+schemes:
+  SportsDeckPhone:
+    build:
+      targets:
+        SportsDeck: all
+        TouchTests: [test]
+    test:
+      targets: [TouchTests]
