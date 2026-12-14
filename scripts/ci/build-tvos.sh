@@ -21,6 +21,8 @@ device=$(xcrun simctl list devices available -j | python3 -c '
 import json,sys
 devices=json.load(sys.stdin)["devices"]
 print(next(d["udid"] for os in sorted(devices,reverse=True) if ".tvOS-" in os for d in devices[os] if "Apple TV" in d["name"]))')
+# Wait until the simulator can install and register the remote test runner.
+xcrun simctl bootstatus "$device" -b
 # The loopback fixture is available to simulator tests only, after packaging.
 python3 -u scripts/tests/local-hls.py "$work/HLSFixture.h" &
 fixture=$!

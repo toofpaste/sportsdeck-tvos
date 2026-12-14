@@ -165,7 +165,9 @@ extension RemoteTests {
       let status = app.buttons.matching(
         NSPredicate(format: "identifier == 'web-sound' AND value == %@", value)
       ).firstMatch
-      XCTAssertTrue(status.waitForExistence(timeout: 8), app.debugDescription)
+      // A simulator may reload the loopback HLS asset while changing audio.
+      // Wait for the media state, including the first decoded frame after the reload.
+      XCTAssertTrue(status.waitForExistence(timeout: 16), app.debugDescription)
     }
     func capture(_ name: String) {
       let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
