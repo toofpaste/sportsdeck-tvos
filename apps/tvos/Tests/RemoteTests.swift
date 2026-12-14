@@ -248,6 +248,18 @@ extension RemoteTests {
     XCTAssertTrue(
       app.staticTexts["StreamEast checks Premium access when you choose a game."].exists,
       app.debugDescription)
+    XCTAssertTrue(
+      app.staticTexts["No exact live match. Choose a game below."].exists, app.debugDescription)
+    let restored = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    restored.name = "Premium-Restored"
+    restored.lifetime = .keepAlways
+    add(restored)
+    let remote = XCUIRemote.shared
+    if !game.hasFocus { remote.press(.down) }
+    if !game.hasFocus { remote.press(.down) }
+    remote.press(.select)
+    XCTAssertTrue(
+      app.buttons["premium-feed"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
   }
 
   func testPremiumNewCodeFromError() {

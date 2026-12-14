@@ -55,6 +55,7 @@ private struct PremiumScreen: View {
   @State private var expires = ""
   @State private var message = ""
   @State private var games: [Row] = []
+  @State private var usingPublicSchedule = false
   @State private var game: Row?
   @State private var feeds: [Row] = []
   @State private var feed: Row?
@@ -279,6 +280,10 @@ private struct PremiumScreen: View {
         Button("Refresh") { begin(.home) }
       }
       if !message.isEmpty { Text(message).font(.caption) }
+      if usingPublicSchedule && !games.isEmpty {
+        Text("StreamEast checks Premium access when you choose a game.")
+          .font(.caption).foregroundStyle(.secondary)
+      }
       if games.isEmpty {
         Text("No live games listed on this site. Try Refresh or switch websites.").foregroundStyle(
           .secondary)
@@ -429,7 +434,7 @@ private struct PremiumScreen: View {
     fallback = nil
     tried.removeAll()
     games = rows
-    if publicList { message = "StreamEast checks Premium access when you choose a game." }
+    usingPublicSchedule = publicList
     if openMatch {
       openMatch = false
       if let match = StreamEast.singleMatch(games, event: event, zone: redZone, now: utc) {
