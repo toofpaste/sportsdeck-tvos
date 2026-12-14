@@ -117,7 +117,7 @@ def publish():
     notes.write_text(f"""SportsDeck {version} · iPhone · iOS 18 or later · Landscape
 
 Download **{ipa.name}** and use your iOS signer. This is an unsigned iPhone device build.
-Open **Settings → StreamEast Premium → Sign in with Google**. Approve this device on the StreamEast activation page, then choose **StreamEast Premium** on a game to select a member feed. Real account approval and playback need testing with your subscription.
+Open **Settings → StreamEast Premium → Sign in with Google**. Approval returns you to Home. Select a game or **Watch Premium** to try Premium first. If sign-in repeats, choose **Premium playlist** in Settings and paste your private M3U + HLS link from My Account → IPTV. Real account approval and playback need testing with your subscription.
 
 StreamEast game discovery uses EmbedSE. Use Servers to choose a team feed or Open in browser to try Safari. Online status does not guarantee video. Multiview requires native feeds. The Windows companion is optional.
 

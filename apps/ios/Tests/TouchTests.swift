@@ -125,16 +125,28 @@ extension TouchTests {
 
 extension TouchTests {
   func testPremiumApprovalAndFeeds() {
-    launch(["--premium-transition"])
+    app.launchArguments = ["--demo", "--embed-fixture", "--premium-transition"]
+    app.launch()
+    XCUIDevice.shared.orientation = .landscapeLeft
+    XCTAssertTrue(app.buttons["web-watch"].waitForExistence(timeout: 20))
     tap("Settings")
     tap("premium-open")
     XCTAssertTrue(
       app.staticTexts["premium-code"].waitForExistence(timeout: 15), app.debugDescription)
     XCTAssertTrue(app.buttons["New code"].exists)
     capture("iPhone-Premium")
-    XCTAssertTrue(app.buttons["premium-game"].waitForExistence(timeout: 30), app.debugDescription)
+    XCTAssertTrue(app.buttons["premium-watch"].waitForExistence(timeout: 32), app.debugDescription)
     XCTAssertFalse(app.staticTexts["premium-code"].exists)
-    XCTAssertTrue(app.buttons["premium-signout"].exists)
+    XCTAssertFalse(app.buttons["premium-game"].firstMatch.exists)
+    XCTAssertTrue(app.buttons["Home"].isSelected, app.debugDescription)
+    XCTAssertTrue(app.buttons["web-watch"].exists)
+    capture("iPhone-PremiumHome")
+    tap("premium-watch")
+    XCTAssertTrue(app.buttons["Feeds"].waitForExistence(timeout: 25), app.debugDescription)
+    XCTAssertTrue(app.staticTexts["Stars HD"].exists, app.debugDescription)
+    tap("Feeds")
+    XCTAssertTrue(app.buttons["premium-feed"].waitForExistence(timeout: 8))
+    tap("Close Premium")
     tap("Close Premium")
     app.terminate()
     launch(["--premium-linked"])
@@ -144,12 +156,38 @@ extension TouchTests {
     XCTAssertTrue(app.buttons["premium-feed"].waitForExistence(timeout: 10), app.debugDescription)
     capture("iPhone-PremiumFeeds")
     tap("Close Premium")
-    tap("Switch website")
+    tap("premium-website")
     XCTAssertTrue(app.buttons["site-v2.streameast.ph"].waitForExistence(timeout: 6))
     tap("site-streameast.ph")
     XCTAssertTrue(app.buttons["premium-game"].waitForExistence(timeout: 10))
     tap("premium-signout")
     tap("Sign out")
     XCTAssertTrue(app.buttons["premium-open"].waitForExistence(timeout: 10))
+  }
+
+  func testPremiumPlaylistFromGameSignIn() {
+    launch(["--premium-linked", "--premium-login-loop", "--premium-playlist"])
+    tap("Settings")
+    tap("premium-open")
+    tap("premium-game")
+    XCTAssertTrue(app.buttons["premium-retry"].waitForExistence(timeout: 16), app.debugDescription)
+    XCTAssertFalse(app.staticTexts["premium-code"].exists)
+    capture("iPhone-PremiumLogin")
+    tap("premium-playlist")
+    XCTAssertTrue(
+      app.buttons["premium-channel"].firstMatch.waitForExistence(timeout: 6), app.debugDescription)
+    capture("iPhone-PremiumPlaylist")
+    tap("premium-channel")
+    XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 12), app.debugDescription)
+  }
+
+  func testPremiumPlaylistSetup() {
+    launch([])
+    tap("Settings")
+    tap("premium-settings-playlist")
+    XCTAssertTrue(
+      app.buttons["Connect playlist"].waitForExistence(timeout: 8), app.debugDescription)
+    XCTAssertFalse(app.buttons["Connect playlist"].isEnabled)
+    capture("iPhone-PremiumSetup")
   }
 }

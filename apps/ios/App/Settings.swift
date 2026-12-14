@@ -11,6 +11,7 @@ struct Settings: View {
     Form {
       Section("StreamEast Premium") {
         PremiumButton(settings: true)
+        PremiumButton(settings: true, playlist: true)
       }
       Section("Sources") {
         Toggle("Find public sports automatically", isOn: $deck.autoFind)

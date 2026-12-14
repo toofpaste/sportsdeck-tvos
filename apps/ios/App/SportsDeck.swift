@@ -117,6 +117,10 @@ struct MainView: View {
       }
     }
     .environmentObject(routes)
+    .onChange(of: deck.premiumHome) { _, _ in
+      routes.path.removeAll()
+      selected = .home
+    }
     .buttonStyle(DeckButton())
     .textFieldStyle(.roundedBorder)
     .scrollDismissesKeyboard(.interactively)

@@ -58,6 +58,7 @@ jobs:
           uv run --frozen --all-extras python -m pytest -q
           node --check static/app.js
       - run: bash -n apps/ios/ci/build.sh
+      - run: node --test scripts/tests/premium.test.cjs
       - run: services/hub/.venv/bin/python scripts/ci/package-hub.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

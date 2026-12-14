@@ -4,6 +4,9 @@ struct PremiumButton: View {
   var game: Event? = nil
   var redZone = false
   var settings = false
+  var playlist = false
+  @EnvironmentObject private var deck: Deck
+  var primary = false
   @State private var presented = false
   @AppStorage("se.device") private var linked = false
   var body: some View {
@@ -11,13 +14,73 @@ struct PremiumButton: View {
       presented = true
     } label: {
       Label(
-        settings
-          ? (linked ? "Premium games & account" : "Sign in with Google") : "StreamEast Premium",
-        systemImage: settings ? "person.crop.circle" : "crown.fill")
+        playlist
+          ? "Premium playlist"
+          : settings
+            ? (linked ? "Premium games & account" : "Sign in with Google")
+            : (primary || deck.premiumReady ? "Watch Premium" : "StreamEast Premium"),
+        systemImage: playlist ? "play.tv" : settings ? "person.crop.circle" : "crown.fill")
     }
-    .accessibilityIdentifier("premium-open")
-    .fullScreenCover(isPresented: $presented) {
-      PremiumScreen(event: game, redZone: redZone)
+    .accessibilityIdentifier(
+      playlist ? "premium-settings-playlist" : primary ? "premium-watch" : "premium-open"
+    )
+    .modifier(
+      PremiumPresentation(
+        presented: $presented, game: game, redZone: redZone,
+        settings: settings, playlist: playlist))
+  }
+}
+
+enum PremiumExit {
+  case home
+  case channel(Channel)
+}
+
+struct PremiumPresentation: ViewModifier {
+  @EnvironmentObject private var deck: Deck
+  @Binding var presented: Bool
+  var game: Event?
+  var redZone = false
+  var settings = false
+  var playlist = false
+  @State private var outcome: PremiumExit?
+
+  func body(content: Content) -> some View {
+    content.fullScreenCover(
+      isPresented: $presented,
+      onDismiss: {
+        let result = outcome
+        outcome = nil
+        deck.premiumReady =
+          UserDefaults.standard.bool(forKey: "se.device")
+          || (!deck.testing && PremiumLink.saved != nil)
+        switch result {
+        case .home:
+          deck.adding = false
+          deck.premiumHome = UUID()
+        case .channel(let selected):
+          #if os(tvOS)
+            // A detail sheet may be presenting this cover. Close it before the native player.
+            deck.premiumHome = UUID()
+            Task { @MainActor in
+              try? await Task.sleep(for: .milliseconds(400))
+              deck.watch(channel: selected)
+            }
+          #else
+            deck.watch(channel: selected)
+          #endif
+        case nil: break
+        }
+      }
+    ) {
+      PremiumScreen(
+        event: game, redZone: redZone,
+        playlist: playlist || (!settings && !deck.testing && PremiumLink.saved != nil),
+        autoplay: !settings && deck.premiumReady
+      ) {
+        outcome = $0
+        presented = false
+      }
     }
   }
 }
@@ -32,16 +95,31 @@ private struct PremiumSurface: UIViewRepresentable {
 // through SportsDeck, its GitHub Pages player or the optional companion.
 private struct PremiumScreen: View {
   typealias Row = StreamEast.Listing
-  enum Step { case account, device, home, games, game, feeds, watch, problem, clearing }
+  enum Step { case account, device, home, games, game, feeds, watch, problem, clearing, playlist }
+  enum Control { case website, retry, newCode, playlist }
+  @FocusState private var focus: Control?
+  @State private var failedStep = Step.account
   let event: Event?
   let redZone: Bool
+  let autoplay: Bool
+  let finish: (PremiumExit) -> Void
+  init(
+    event: Event?, redZone: Bool, playlist: Bool, autoplay: Bool,
+    finish: @escaping (PremiumExit) -> Void
+  ) {
+    self.event = event
+    self.redZone = redZone
+    self.autoplay = autoplay
+    self.finish = finish
+    _step = State(initialValue: playlist ? .playlist : .account)
+  }
   @EnvironmentObject private var deck: Deck
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scene
   // This hint only changes the launch button. Recheck the website on every visit.
   @AppStorage("se.device") private var linked = false
   @AppStorage("se.mirror") private var mirror = StreamEast.preferred
-  @State private var step = Step.account
+  @State private var step: Step
   @State private var request = UUID()
   @State private var web: UIView?
   @State private var checked = false
@@ -52,6 +130,7 @@ private struct PremiumScreen: View {
   @State private var expires = ""
   @State private var message = ""
   @State private var games: [Row] = []
+  @State private var usingPublicSchedule = false
   @State private var game: Row?
   @State private var feeds: [Row] = []
   @State private var feed: Row?
@@ -62,6 +141,7 @@ private struct PremiumScreen: View {
   @State private var actualMute: Bool?
   @State private var previousAudio: UUID?
   @State private var openMatch = true
+  @State private var autoStart = false
   private var host: String { StreamEast.home(fallback ?? mirror).host ?? StreamEast.preferred }
   #if os(tvOS)
     private let spacing: CGFloat = 30
@@ -82,21 +162,19 @@ private struct PremiumScreen: View {
       } else {
         VStack(spacing: spacing) {
           header
+            #if os(tvOS)
+              .focusSection()
+            #endif
           switch step {
+          case .playlist:
+            PremiumPlaylistView(
+              teams: game?.teams ?? event?.participants ?? [],
+              zone: game.map { $0.league == "NFL" && RedZone.named($0.name) }
+                ?? (redZone || event?.coverage == .whiparound), finish: finish)
           case .device: signIn
           case .games: schedule
           case .feeds: servers
-          case .problem:
-            Spacer()
-            Text(message).multilineTextAlignment(.center).font(.headline)
-            HStack(spacing: spacing) {
-              Button("Try again") { reconnect() }
-              Button("New sign-in code") {
-                signingIn = false
-                begin(.device)
-              }
-            }
-            Spacer()
+          case .problem: recovery
           default:
             Spacer()
             ProgressView()
@@ -123,7 +201,7 @@ private struct PremiumScreen: View {
       Button("Cancel", role: .cancel) {}
     } message: {
       Text(
-        "Removes the StreamEast session from SportsDeck. Your Google account stays signed in on the web."
+        "Removes the website session and saved Premium playlist from this device. Your Google account stays signed in on the web."
       )
     }
     .onAppear {
@@ -153,17 +231,67 @@ private struct PremiumScreen: View {
       Label("StreamEast Premium", systemImage: "crown.fill").font(.headline)
         .foregroundStyle(Color.sea).lineLimit(1).minimumScaleFactor(0.8)
       Spacer()
-      if step != .device && step != .clearing {
+      if step == .playlist {
+        Button("Use website") { reconnect() }
+      } else if [.games, .feeds, .device].contains(step) {
+        Button("Premium playlist") { begin(.playlist) }
+          .accessibilityIdentifier("premium-playlist")
+      }
+      if step != .device && step != .clearing && step != .playlist {
         Button {
           choosingMirror = true
         } label: {
           Label(host, systemImage: "globe").lineLimit(1).minimumScaleFactor(0.7)
         }.accessibilityLabel("Switch website")
+          .accessibilityIdentifier("premium-website")
+          .focused($focus, equals: .website)
         if linked || checked {
           Button("Sign out") { confirmClear = true }.accessibilityIdentifier("premium-signout")
         }
       }
     }.font(.caption)
+  }
+
+  private var recovery: some View {
+    VStack(spacing: spacing) {
+      Text(message).multilineTextAlignment(.center).font(.headline)
+      HStack(spacing: spacing) {
+        Button("Try again") { retry() }
+          .accessibilityIdentifier("premium-retry")
+          .focused($focus, equals: .retry)
+        Button("New sign-in code") { begin(.device) }
+          .accessibilityIdentifier("premium-new-code")
+          .focused($focus, equals: .newCode)
+      }
+      .frame(maxWidth: .infinity)
+      #if os(tvOS)
+        .focusSection()
+        .onMoveCommand { direction in
+          switch direction {
+          case .up: focus = .website
+          case .down: focus = .playlist
+          case .left: focus = .retry
+          case .right: focus = .newCode
+          default: break
+          }
+        }
+      #endif
+      Button("Use Premium playlist") { begin(.playlist) }
+        .accessibilityIdentifier("premium-playlist")
+        .focused($focus, equals: .playlist)
+        #if os(tvOS)
+          .onMoveCommand { if $0 == .up { focus = .retry } }
+        #endif
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    #if os(tvOS)
+      .task {
+        // Wait until the progress view has been replaced in the focus hierarchy.
+        try? await Task.sleep(for: .milliseconds(150))
+        guard !Task.isCancelled, step == .problem else { return }
+        focus = .retry
+      }
+    #endif
   }
 
   private var mirrors: some View {
@@ -240,11 +368,16 @@ private struct PremiumScreen: View {
       HStack {
         Text("Live games").font(.title2.bold())
         Spacer()
-        Label("Signed in", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(
-          Color.sea)
+        Label("Account connected", systemImage: "checkmark.circle.fill").font(.caption)
+          .foregroundStyle(
+            Color.sea)
         Button("Refresh") { begin(.home) }
       }
       if !message.isEmpty { Text(message).font(.caption) }
+      if usingPublicSchedule && !games.isEmpty {
+        Text("StreamEast checks Premium access when you choose a game.")
+          .font(.caption).foregroundStyle(.secondary)
+      }
       if games.isEmpty {
         Text("No live games listed on this site. Try Refresh or switch websites.").foregroundStyle(
           .secondary)
@@ -340,6 +473,15 @@ private struct PremiumScreen: View {
     code = ""
     expires = ""
   }
+  private func approved() {
+    checked = true
+    linked = true
+    signingIn = false
+    if let previous = deck.premiumBrowser { PremiumClose(previous) }
+    deck.premiumBrowser = web
+    web = nil
+    finish(.home)
+  }
   private func reconnect() {
     fallback = nil
     signingIn = false
@@ -347,16 +489,25 @@ private struct PremiumScreen: View {
     tried.removeAll()
     begin(.account)
   }
+  private func retry() {
+    switch failedStep {
+    case .home where checked:
+      tried.removeAll()
+      fallback = nil
+      begin(.home)
+    case .game, .watch: begin(failedStep)
+    case .device: begin(.device)
+    case .clearing: confirmClear = true
+    default: reconnect()
+    }
+  }
 
   private func begin(_ newStep: Step) {
-    // Preserve the first-party browsing context throughout the device handoff.
-    // A new view for playback still gets its own media policy in the same profile.
-    if [.account, .device, .home].contains(step) && [.account, .device, .home].contains(newStep) {
-      code = ""
-      expires = ""
-    } else {
-      closePage()
-    }
+    // Keep the same browser from device approval through game and feed selection.
+    // Destroy a playing surface as soon as we leave it so it cannot keep audio.
+    code = ""
+    expires = ""
+    if step == .watch || newStep == .clearing || newStep == .playlist { closePage() }
     if newStep == .device {
       checked = false
       signingIn = false
@@ -375,8 +526,37 @@ private struct PremiumScreen: View {
     mute = false
     begin(.game)
   }
+  private func showGames(_ rows: [Row], publicList: Bool) {
+    if signingIn {
+      mirror = host
+      approved()
+      return
+    }
+    linked = true
+    checked = true
+    signingIn = false
+    mirror = host
+    fallback = nil
+    tried.removeAll()
+    games = rows
+    usingPublicSchedule = publicList
+    if openMatch {
+      openMatch = false
+      if let match = StreamEast.singleMatch(games, event: event, zone: redZone, now: utc) {
+        autoStart = autoplay
+        select(match)
+        return
+      }
+      if event != nil || redZone { message = "No exact live match. Choose a game below." }
+    }
+    step = .games
+  }
   private func back() {
-    if step == .watch {
+    if step == .problem && failedStep == .watch {
+      begin(.feeds)
+    } else if step == .problem && failedStep == .game {
+      begin(.games)
+    } else if step == .watch {
       if controls { begin(.feeds) } else { controls = true }
     } else if step == .feeds || step == .game {
       begin(.games)
@@ -386,6 +566,18 @@ private struct PremiumScreen: View {
   }
   private func clear() {
     begin(.clearing)
+    if let pending = deck.premiumBrowser {
+      PremiumClose(pending)
+      deck.premiumBrowser = nil
+    }
+    if !deck.testing {
+      do {
+        if PremiumLink.saved != nil { try PremiumLink.store(nil) }
+      } catch {
+        fail("Could not clear your Premium playlist. Try signing out again.")
+        return
+      }
+    }
     PremiumForget { success in
       if success {
         linked = false
@@ -396,7 +588,7 @@ private struct PremiumScreen: View {
       }
     }
   }
-  private func recover(_ reason: String) {
+  private func recover(_ reason: String) async {
     switch step {
     case .device where signingIn || !code.isEmpty:
       signingIn = true
@@ -406,6 +598,15 @@ private struct PremiumScreen: View {
       // Only accept the mirror if it independently reports a signed-in account.
       begin(.home)
     case .home:
+      if checked && tried.isEmpty && !deck.testing {
+        let attempt = request
+        let rows = await StreamEast.publicSchedule(host: host)
+        guard !Task.isCancelled, request == attempt, step == .home else { return }
+        if !rows.isEmpty {
+          showGames(rows, publicList: true)
+          return
+        }
+      }
       tried.insert(host)
       if tried.count < 3,
         let next = ["v2.streameast.ph", "v2.streameast.ga", "v2.streameast.fi"].first(where: {
@@ -424,6 +625,7 @@ private struct PremiumScreen: View {
     }
   }
   private func fail(_ reason: String) {
+    failedStep = step
     begin(.problem)
     message = reason
   }
@@ -469,7 +671,11 @@ private struct PremiumScreen: View {
     default: return
     }
     let page: UIView
-    if let current = web, [.account, .device, .home].contains(step), PremiumNavigate(current, url) {
+    if step == .account, web == nil, let pending = deck.premiumBrowser {
+      web = pending
+      deck.premiumBrowser = nil
+    }
+    if let current = web, PremiumNavigate(current, url, step == .watch, false) {
       page = current
     } else {
       closePage()
@@ -486,6 +692,8 @@ private struct PremiumScreen: View {
     var ticks = 0
     var started = false
     var requestedSound = false
+    var triedSignIn = false
+    var triedHandoff = false
     while !Task.isCancelled && web === page {
       try? await Task.sleep(for: .milliseconds(750))
       guard !Task.isCancelled, web === page else { return }
@@ -496,17 +704,57 @@ private struct PremiumScreen: View {
       if answer == nil || answer?.state == "reading" {
         readErrors += 1
         if readErrors < 5 { continue }
-        recover("Cannot read page")
+        await recover("Cannot read page")
         return
       }
       readErrors = 0
+      // Let the website complete automatic sign-in first. If its embedded check
+      // doesn't see the approved browser session, use its own Sign In link once.
+      let guest = answer?.state == "guest" || (answer?.guest == true && !checked)
+      let redirected = answer?.state == "failed" && answer?.reason == "game redirected"
+      if checked && (step == .game || step == .watch)
+        && (guest || redirected || answer?.state == "login")
+      {
+        if ticks < 4 { continue }
+        if !triedHandoff {
+          triedHandoff = true
+          if PremiumNavigate(page, url, step == .watch, true) {
+            ticks = 0
+            continue
+          }
+        }
+        if !guest || triedSignIn {
+          fail(
+            redirected
+              ? "StreamEast returned a different page for this game. Try another website or use your Premium playlist."
+              : "The game still asks for sign-in. Use your Premium playlist to play directly on iPhone."
+          )
+          return
+        }
+      }
+      if guest && (step == .home || step == .game || step == .watch) {
+        if ticks < 4 { continue }
+        if !triedSignIn && (signingIn || checked || linked) {
+          triedSignIn = true
+          _ = await read(page, "connect")
+          ticks = 0
+          continue
+        }
+        if step == .home && !signingIn && !checked {
+          linked = false
+          begin(.device)
+        } else {
+          await recover("Website did not confirm sign-in")
+        }
+        return
+      }
       switch answer?.state {
       case "login":
         if step == .account && signingIn {
           if ticks < 4 { continue }
           begin(.home)
-        } else if step == .home && (checked || signingIn) {
-          recover("Website requested sign-in")
+        } else if checked || (step == .home && signingIn) {
+          await recover("Website requested sign-in")
         } else if step == .device {
           fail("StreamEast requested another sign-in. Try a new code.")
         } else {
@@ -533,6 +781,10 @@ private struct PremiumScreen: View {
         begin(.account)
         return
       case "account" where step == .account || step == .device:
+        if signingIn || step == .device {
+          approved()
+          return
+        }
         signingIn = false
         checked = true
         linked = true
@@ -543,40 +795,22 @@ private struct PremiumScreen: View {
           "StreamEast reports no Premium access on this website. Check your account or switch websites."
         )
         return
-      case "guest":
-        if ticks < 4 { continue }
-        if step == .home && !signingIn && !checked {
-          linked = false
-          begin(.device)
-        } else {
-          recover("Website did not confirm sign-in")
-        }
-        return
       case "home" where step == .home:
         guard checked || answer?.signedIn == true else {
-          recover("Website did not confirm sign-in")
+          await recover("Website did not confirm sign-in")
           return
         }
-        checked = true
-        linked = true
-        signingIn = false
-        mirror = host
-        tried.removeAll()
-        games = StreamEast.listings(answer?.rows)
-        if openMatch {
-          openMatch = false
-          if let match = StreamEast.singleMatch(games, event: event, zone: redZone, now: utc) {
-            select(match)
-            return
-          }
-          if event != nil || redZone { message = "No exact live match. Choose a game below." }
-        }
-        closePage()
-        step = .games
+        showGames(StreamEast.listings(answer?.rows), publicList: answer?.signedIn != true)
         return
       case "game" where step == .game && checked:
         feeds = StreamEast.listings(answer?.rows, for: game)
-        closePage()
+        let start = autoStart
+        autoStart = false
+        if start, let first = feeds.first {
+          feed = first
+          begin(.watch)
+          return
+        }
         step = .feeds
         return
       case "video" where step == .watch:
@@ -599,12 +833,12 @@ private struct PremiumScreen: View {
         }
         continue
       case "failed":
-        recover(answer?.reason ?? "Page unavailable")
+        await recover(answer?.reason ?? "Page unavailable")
         return
       default: break
       }
       if step == .account && ticks >= 10 {
-        recover("Account page unavailable")
+        await recover("Account page unavailable")
         return
       }
       if step == .watch {
@@ -612,8 +846,8 @@ private struct PremiumScreen: View {
           ticks < 24
           ? "Opening Premium player…" : "Video not confirmed. Press Play or choose another feed."
         if ticks == 24 { controls = true }
-      } else if ticks >= 40 {
-        recover("Request timed out")
+      } else if ticks >= (step == .home ? 16 : 40) {
+        await recover("Request timed out")
         return
       }
     }

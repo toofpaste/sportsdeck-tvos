@@ -1,13 +1,14 @@
 import SwiftUI
 
 struct WebFeedButton: View {
+  @EnvironmentObject private var deck: Deck
   let match: WebMatch
   @State private var presented = false
   var body: some View {
     Button {
       presented = true
     } label: {
-      Label("Watch StreamEast", systemImage: "play.fill")
+      Label(deck.premiumReady ? "Public servers" : "Watch StreamEast", systemImage: "play.fill")
     }
     .accessibilityIdentifier("web-watch")
     .fullScreenCover(isPresented: $presented) { MatchPlayer(match: match) }
@@ -127,6 +128,8 @@ private struct MatchPlayer: View {
   private var serverMenu: some View {
     List {
       Section(match.event.label(deck.profile.spoilers)) {
+        Text("Public servers • For your subscription, go back and choose StreamEast Premium.")
+          .font(.caption).foregroundStyle(Color.sea)
         Button("Automatic server selection") { choose(nil) }
         if loading { ProgressView() }
         if !selectionMessage.isEmpty { Text(selectionMessage) }
@@ -212,7 +215,9 @@ private struct MatchPlayer: View {
         }
       case "unavailable", "ended":
         controls = true
-        message = state == "ended" ? "Game ended" : "Feed unavailable • Choose another server"
+        message =
+          state == "ended"
+          ? "Game ended" : "Public feed unavailable • Try another server or go back for Premium"
       case "ready" where elapsed < 17, "server" where elapsed < 17:
         message = "Waiting for video • Press play if needed"
       default:

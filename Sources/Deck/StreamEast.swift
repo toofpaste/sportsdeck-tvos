@@ -17,6 +17,57 @@ enum StreamEast {
     URL(string: "https://" + (hosts.contains(host) ? host : preferred) + "/")!
   }
 
+  // The public index may bounce through the provider's first-party handoff.
+  // No sign-in or game pages are fetched by this client.
+  static func indexRedirect(_ url: URL, host: String) -> Bool {
+    guard hosts.contains(host), url.scheme == "https", url.user == nil, url.password == nil,
+      url.port == nil || url.port == 443, url.fragment == nil
+    else { return false }
+    if url.host == "auth.streamea.st" { return url.path == "/SsoHandoff.php" }
+    return url.host == host && (url.path == "/" || url.path == "/connect.php")
+  }
+
+  // Read only public, server-rendered live cards when the interactive page fails.
+  // Never treat these as evidence of an account, subscription or working feed.
+  static func publicGames(_ html: String) -> [Listing] {
+    guard html.utf8.count <= 1_000_000, html.contains(#"id="se-live-matches""#) else { return [] }
+    let open = #"<(div|a) class="m-card ([^"]*)"[^>]*>"#
+    let source = html as NSString
+    guard let cards = try? NSRegularExpression(pattern: open) else { return [] }
+    let tags = cards.matches(in: html, range: NSRange(location: 0, length: source.length))
+    func value(_ pattern: String, in text: String) -> String? {
+      guard let regex = try? NSRegularExpression(pattern: pattern),
+        let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))
+      else { return nil }
+      return (text as NSString).substring(with: match.range(at: 1))
+    }
+    var rows = [Listing]()
+    for (i, tag) in tags.prefix(500).enumerated() {
+      let classes = source.substring(with: tag.range(at: 2)).split(separator: " ")
+      guard classes.contains("m-card--live") else { continue }
+      let header = source.substring(with: tag.range)
+      let start = value(#" data-time="([0-9]{1,12})""#, in: header).flatMap(Double.init)
+      let offset = NSMaxRange(tag.range)
+      let end = i + 1 < tags.count ? tags[i + 1].range.location : source.length
+      let body = source.substring(with: NSRange(location: offset, length: min(4096, end - offset)))
+      if header.hasPrefix("<a "),
+        let path = value(#" href="([^"]+)""#, in: header),
+        let title = value(#"<span class="m-card__title">([^<]+)</span>"#, in: body)
+      {
+        rows.append(Listing(name: title, path: path, start: start))
+      } else if header.hasPrefix("<div "),
+        let path = value(#"^\s*<a class="m-card__link" href="([^"]+)""#, in: body),
+        let names = value(#" data-team-names="([^"]+)""#, in: header)
+      {
+        let teams = names.components(separatedBy: "|").map(\.clean)
+        guard teams.count == 2, teams.allSatisfy({ !$0.isEmpty }) else { continue }
+        rows.append(
+          Listing(name: teams.joined(separator: " vs "), path: path, teams: teams, start: start))
+      }
+    }
+    return listings(rows)
+  }
+
   static func code(_ display: String?) -> String? {
     guard let display, display.utf8.count <= 10 else { return nil }
     let raw = display.replacingOccurrences(of: " ", with: "")
@@ -32,6 +83,7 @@ enum StreamEast {
     let state: String
     var reason: String?
     var signedIn: Bool?
+    var guest: Bool?
     var code: String?
     var countdown: String?
     var rows: [Listing]?

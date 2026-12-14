@@ -116,7 +116,9 @@ struct Home: View {
         .frame(maxWidth: .infinity, alignment: .leading)
       HStack(spacing: 10) {
         if game != nil || channel != nil {
-          if let web, !deck.adding {
+          if let game, deck.prefersPremium(game) {
+            PremiumButton(game: game, primary: true).buttonStyle(DeckButton(primary: true))
+          } else if let web, !deck.adding {
             WebFeedButton(match: web).buttonStyle(DeckButton(primary: true))
           } else {
             SpotlightAction(
@@ -134,7 +136,12 @@ struct Home: View {
             }
             .accessibilityIdentifier("primary-watch")
           }
-          if let web, let game, !deck.adding {
+          if let game, deck.prefersPremium(game) {
+            SpotlightAction(title: "Details & feeds", icon: "list.bullet") {
+              routes.open(.game(game))
+            }
+            if let web { WebFeedButton(match: web) }
+          } else if let web, let game, !deck.adding {
             SpotlightAction(title: "Details & feeds", icon: "list.bullet") {
               routes.open(.game(game))
             }
@@ -224,6 +231,7 @@ private struct Rail<Content: View>: View {
   }
 }
 struct EventCard: View {
+  @State private var premium = false
   @EnvironmentObject var deck: Deck
   @EnvironmentObject var routes: Routes
   let event: Event
@@ -233,7 +241,9 @@ struct EventCard: View {
     let web = deck.webFeed(event)
     let count = live ? deck.candidates(event).count : 0
     Button {
-      if (web == nil || deck.adding) && live && count > 0 {
+      if deck.prefersPremium(event) {
+        premium = true
+      } else if (web == nil || deck.adding) && live && count > 0 {
         deck.play(event)
       } else {
         routes.open(.game(event))
@@ -246,7 +256,9 @@ struct EventCard: View {
       ) {
         Text(Date(timeIntervalSince1970: event.start), format: .dateTime.weekday().hour().minute())
         Spacer()
-        if let web {
+        if deck.prefersPremium(event) {
+          Label("Premium", systemImage: "crown.fill")
+        } else if let web {
           Label("Web • \(web.total)", systemImage: "globe")
         } else if count > 0 {
           Label("\(count)", systemImage: "dot.radiowaves.left.and.right")
@@ -259,6 +271,7 @@ struct EventCard: View {
         "\(event.league), \(label), \(event.coverage.rawValue), \(count) native sources, \(web?.total ?? 0) web servers"
       )
       .accessibilityIdentifier("event-" + event.id)
+      .modifier(PremiumPresentation(presented: $premium, game: event))
       .contextMenu {
         Button("Details & feeds") { routes.open(.game(event)) }
         if live && count > 0 { Button("Add to multiview") { deck.play(event, add: true) } }

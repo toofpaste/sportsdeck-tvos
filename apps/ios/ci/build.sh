@@ -41,7 +41,7 @@ for runtime in sorted(devices, reverse=True):
         break
 else:
     raise RuntimeError("No iPhone simulator installed")')
-xcrun simctl boot "$device"
+xcrun simctl bootstatus "$device" -b
 trap 'if [[ -d "$work/Touch.xcresult" ]]; then xcrun xcresulttool export attachments --path "$work/Touch.xcresult" --output-path captures; fi' EXIT
 xcodebuild "${project[@]}" -configuration Debug -sdk iphonesimulator \
   -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$work/simulator" \
