@@ -14,6 +14,8 @@ Approval returns you to **Home**. Select **Watch Premium** or choose a live game
 
 If the website asks you to sign in again, the app retries StreamEast’s own account handoff once. Use **Try again** to keep the session or **Up** to switch websites. **Back** returns to the previous list.
 
+During Premium playback, **Fullscreen** hides the controls and the website navigation. Press Select or Back to show controls. The whole picture stays visible at its original aspect ratio.
+
 ### Premium playlist
 
 To use native playback, open **Settings → StreamEast Premium → Premium playlist**, or press **Down** on the error screen for **Use Premium playlist**. Scan the QR code, sign in to [My Account → IPTV](https://auth.streamea.st/my-account/?tab=iptv) on your phone and copy **M3U + HLS**. Paste the complete private HTTPS link into the TV’s secure field with the iPhone Apple TV keyboard. Select **Connect playlist**. Keep this link private. No companion is needed.

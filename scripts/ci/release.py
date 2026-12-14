@@ -130,7 +130,7 @@ def publish():
     notes = Path("release.md")
     notes.write_text(f"""SportsDeck {version} for Apple TV • tvOS 18 or later
 
-StreamEast approval returns you to Home. Choose a game or **Watch Premium** to try Premium first. If a game still requests sign-in, use **Settings → StreamEast Premium → Premium playlist** with your personal M3U + HLS link from My Account → IPTV. Keep the link private. Public servers run separately. Member playback still needs testing with your subscription.
+Premium fullscreen now hides website navigation and expands the video to the TV viewport. StreamEast approval returns you to Home. Choose a game or **Watch Premium** to try Premium first. If a game still requests sign-in, use **Settings → StreamEast Premium → Premium playlist** with your personal M3U + HLS link from My Account → IPTV. Keep the link private. Public servers run separately. Member playback still needs testing with your subscription.
 
 Press Select to bring up **Mute**, **Unmute** and **Fullscreen**. Back restores the controls in fullscreen. SportsDeck requests sound after playback begins and keeps a manual mute across server changes.
 

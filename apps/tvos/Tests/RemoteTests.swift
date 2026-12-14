@@ -352,6 +352,20 @@ extension RemoteTests {
     remote.press(.select)
     XCTAssertTrue(app.buttons["Feeds"].waitForExistence(timeout: 25), app.debugDescription)
     XCTAssertTrue(app.staticTexts["Stars HD"].exists, app.debugDescription)
+    XCTAssertTrue(
+      app.staticTexts["Press Play to start"].waitForExistence(timeout: 10), app.debugDescription)
+    let fullscreen = app.buttons["Fullscreen"]
+    for _ in 0..<4 where !fullscreen.hasFocus { remote.press(.right) }
+    XCTAssertTrue(fullscreen.hasFocus, app.debugDescription)
+    remote.press(.select)
+    XCTAssertTrue(app.buttons["Show controls"].waitForExistence(timeout: 5), app.debugDescription)
+    XCTAssertFalse(app.buttons["Feeds"].exists)
+    let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    picture.name = "Premium-Fullscreen"
+    picture.lifetime = .keepAlways
+    add(picture)
+    remote.press(.select)
+    XCTAssertTrue(app.buttons["Feeds"].waitForExistence(timeout: 5), app.debugDescription)
     remote.press(.menu)
     let game = app.buttons["premium-game"].firstMatch
     let feed = app.buttons["premium-feed"].firstMatch
