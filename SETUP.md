@@ -10,11 +10,15 @@
 
 Open **Settings → StreamEast Premium → Sign in with Google**. Scan the QR code with your phone or open the activation page in a browser. Choose **Continue with Google** and enter the six characters on your TV under **QR Sign In**. Use the Google account with an active membership. If a code expires, request a new one. Approve only your own device at [StreamEast activation](https://auth.streamea.st/activate).
 
-Choose **StreamEast Premium** on a game or NFL RedZone. Pick a feed from the website’s Premium list. When the game cannot be matched uniquely, choose from the live games. The regular **Watch StreamEast** button still uses the public EmbedSE player. Premium web playback is single-view. The site controls playback and access.
+Approval returns you to **Home**. Select **Watch Premium** or choose a live game. SportsDeck tries Premium first, including NFL RedZone. A unique match opens the first available Premium feed. Use **Feeds** to choose another. For an ambiguous match, pick the game manually. Public servers use EmbedSE and have a separate session. Online status there says nothing about Premium access.
 
-The TV keeps the device page open during approval. Once your account is connected, it can use the public live schedule when the interactive page fails. Only StreamEast can confirm access to a Premium feed. The app tries the website’s own Sign In link once if a game opens as a guest.
+If the website asks you to sign in again, the app retries StreamEast’s own account handoff once. Use **Try again** to keep the session or **Up** to switch websites. **Back** returns to the previous list.
 
-If the schedule still fails after trying up to two alternate websites, press **Select** on **Try again** to keep your session. Press **Right** for **New sign-in code** or **Up** to switch websites. If a game or player fails, **Back** returns to the list. The globe switches between the supplied mirrors and their v2 hosts. **Sign out** clears this app’s StreamEast website data on this device. Each app needs its own approval. Manage other devices on the [StreamEast account page](https://auth.streamea.st/my-account/). If the web player cannot play a feed, the provider also supports adding a personal **M3U + HLS** link in Direct sources. Keep that link private.
+### Premium playlist
+
+To use native playback, open **Settings → StreamEast Premium → Premium playlist**, or press **Down** on the error screen for **Use Premium playlist**. Scan the QR code, sign in to [My Account → IPTV](https://auth.streamea.st/my-account/?tab=iptv) on your phone and copy **M3U + HLS**. Paste the complete private HTTPS link into the TV’s secure field with the iPhone Apple TV keyboard. Select **Connect playlist**. Keep this link private. No companion is needed.
+
+The app saves a working link in this device’s Keychain and returns to Home. Game selection opens the saved playlist first, with team matches at the top when available. Choose a channel to play. Search by team or league and refresh the list if the games have changed. **Use website** returns to the web player. **Remove playlist** forgets just the link. **Sign out** clears the saved Premium link and the app’s StreamEast browser data. Each device needs its own setup.
 
 ## StreamEast game players
 

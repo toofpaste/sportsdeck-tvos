@@ -280,6 +280,52 @@ extension RemoteTests {
       app.staticTexts["premium-code"].waitForExistence(timeout: 10), app.debugDescription)
   }
 
+  func testPremiumGameLoginLoopToNativePlayer() {
+    let app = openPremium(["--premium-linked", "--premium-login-loop", "--premium-playlist"])
+    let remote = XCUIRemote.shared
+    let game = app.buttons["premium-game"].firstMatch
+    XCTAssertTrue(game.waitForExistence(timeout: 15), app.debugDescription)
+    if !game.hasFocus { remote.press(.down) }
+    if !game.hasFocus { remote.press(.down) }
+    remote.press(.select)
+    let retry = app.buttons["premium-retry"]
+    XCTAssertTrue(retry.waitForExistence(timeout: 18), app.debugDescription)
+    XCTAssertTrue(retry.wait(for: \.hasFocus, toEqual: true, timeout: 4), app.debugDescription)
+    XCTAssertFalse(app.staticTexts["premium-code"].exists, app.debugDescription)
+    let error = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    error.name = "Premium-GameLogin"
+    error.lifetime = .keepAlways
+    add(error)
+    remote.press(.down)
+    XCTAssertTrue(app.buttons["premium-playlist"].hasFocus, app.debugDescription)
+    remote.press(.select)
+    let channel = app.buttons["premium-channel"].firstMatch
+    XCTAssertTrue(channel.waitForExistence(timeout: 10), app.debugDescription)
+    let picker = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    picker.name = "Premium-Playlist"
+    picker.lifetime = .keepAlways
+    add(picker)
+    if !channel.hasFocus { remote.press(.down) }
+    if !channel.hasFocus { remote.press(.down) }
+    remote.press(.select)
+    XCTAssertTrue(app.buttons["Add game"].waitForExistence(timeout: 12), app.debugDescription)
+  }
+
+  func testPremiumPlaylistSetupFromError() {
+    let app = openPremiumError()
+    let remote = XCUIRemote.shared
+    remote.press(.down)
+    XCTAssertTrue(app.buttons["premium-playlist"].hasFocus, app.debugDescription)
+    remote.press(.select)
+    XCTAssertTrue(
+      app.buttons["Connect playlist"].waitForExistence(timeout: 9), app.debugDescription)
+    XCTAssertFalse(app.buttons["Connect playlist"].isEnabled)
+    let capture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    capture.name = "Premium-PlaylistSetup"
+    capture.lifetime = .keepAlways
+    add(capture)
+  }
+
   func testPremiumSignInAndGames() {
     let app = openPremium(["--premium-transition"])
     let remote = XCUIRemote.shared
@@ -289,20 +335,25 @@ extension RemoteTests {
     capture.name = "Premium-SignIn"
     capture.lifetime = .keepAlways
     add(capture)
-    // Stay on the same screen while the device switches from a pending code
-    // through a simulated redirect and unavailable account page to a signed-in site.
-    let game = app.buttons["premium-game"].firstMatch
-    XCTAssertTrue(game.waitForExistence(timeout: 30), app.debugDescription)
+    // Only a verified approval dismisses the account screen. The next
+    // selection must use the same browser and open the member feed first.
+    let watch = app.buttons["premium-watch"].firstMatch
+    XCTAssertTrue(watch.waitForExistence(timeout: 32), app.debugDescription)
     XCTAssertFalse(app.staticTexts["premium-code"].exists)
-    XCTAssertTrue(app.buttons["premium-signout"].exists)
+    XCTAssertFalse(app.buttons["premium-game"].firstMatch.exists)
+    XCTAssertTrue(app.buttons["web-watch"].firstMatch.exists)
+    if !watch.hasFocus { remote.press(.down) }
+    for _ in 0..<3 where !watch.hasFocus { remote.press(.left) }
+    XCTAssertTrue(watch.hasFocus, app.debugDescription)
     let schedule = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-    schedule.name = "Premium-Connected"
+    schedule.name = "Premium-Home"
     schedule.lifetime = .keepAlways
     add(schedule)
-    if !game.hasFocus { remote.press(.down) }
-    if !game.hasFocus { remote.press(.down) }
-    // A tvOS List can focus the cell containing the button. Verify the actual selection.
     remote.press(.select)
+    XCTAssertTrue(app.buttons["Feeds"].waitForExistence(timeout: 25), app.debugDescription)
+    XCTAssertTrue(app.staticTexts["Stars HD"].exists, app.debugDescription)
+    remote.press(.menu)
+    let game = app.buttons["premium-game"].firstMatch
     let feed = app.buttons["premium-feed"].firstMatch
     XCTAssertTrue(feed.waitForExistence(timeout: 10), app.debugDescription)
     XCTAssertTrue(feed.label.contains("Stars HD"), app.debugDescription)

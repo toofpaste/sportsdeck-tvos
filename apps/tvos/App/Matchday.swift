@@ -178,10 +178,16 @@ struct Home: View {
         .frame(width: 1480, alignment: .leading).padding(.leading, 40)
       HStack(spacing: 36) {
         if game != nil || channel != nil {
-          if let web, let game, !deck.adding {
-            WebFeedButton(match: web, native: native ? {
-              deck.play(deck.latest(game))
-            } : nil).prefersDefaultFocus(true, in: region)
+          if let game, deck.prefersPremium(game) {
+            PremiumButton(game: game, primary: true).prefersDefaultFocus(true, in: region)
+          } else if let web, let game, !deck.adding {
+            WebFeedButton(
+              match: web,
+              native: native
+                ? {
+                  deck.play(deck.latest(game))
+                } : nil
+            ).prefersDefaultFocus(true, in: region)
           } else {
             SpotlightAction(
               title: unavailable
@@ -198,7 +204,10 @@ struct Home: View {
             }
             .accessibilityIdentifier("primary-watch").prefersDefaultFocus(true, in: region)
           }
-          if let web, let game, !deck.adding {
+          if let game, deck.prefersPremium(game) {
+            SpotlightAction(title: "Details & feeds", icon: "list.bullet") { detail = game }
+            if let web { WebFeedButton(match: web) }
+          } else if let web, let game, !deck.adding {
             SpotlightAction(title: "Details & feeds", icon: "list.bullet") { detail = game }
             if native {
               SpotlightAction(title: "Multiview", icon: "square.grid.2x2.fill") {
@@ -265,6 +274,7 @@ struct EventCard: View {
   let event: Event
   var highlight: ((Event) -> Void)?
   @State var detail = false
+  @State private var premium = false
   @FocusState var focused: Bool
   var body: some View {
     let live = event.current(deck.now)
@@ -272,7 +282,9 @@ struct EventCard: View {
     let web = deck.webFeed(event)
     let count = live ? deck.candidates(event).count : 0
     Button {
-      if (web == nil || deck.adding) && live && count > 0 {
+      if deck.prefersPremium(event) {
+        premium = true
+      } else if (web == nil || deck.adding) && live && count > 0 {
         deck.play(event)
       } else {
         detail = true
@@ -285,7 +297,9 @@ struct EventCard: View {
       ) {
         Text(Date(timeIntervalSince1970: event.start), format: .dateTime.weekday().hour().minute())
         Spacer()
-        if let web {
+        if deck.prefersPremium(event) {
+          Label("Premium", systemImage: "crown.fill")
+        } else if let web {
           Label("Web • \(web.total)", systemImage: "globe")
         } else if count > 0 {
           Label("\(count)", systemImage: "dot.radiowaves.left.and.right")
@@ -299,7 +313,9 @@ struct EventCard: View {
         "\(event.league), \(label), \(event.coverage.rawValue), \(count) native sources, \(web?.total ?? 0) web servers"
       )
       .onPlayPauseCommand {
-        if (web == nil || deck.adding) && live && count > 0 {
+        if deck.prefersPremium(event) {
+          premium = true
+        } else if (web == nil || deck.adding) && live && count > 0 {
           deck.play(event)
         } else {
           detail = true
@@ -311,6 +327,7 @@ struct EventCard: View {
         Button("Remind me") { deck.profile.reminders.insert(event.id) }
       }
       .sheet(isPresented: $detail) { EventDetail(event: event) }
+      .modifier(PremiumPresentation(presented: $premium, game: event))
   }
 }
 struct BroadcastFace<Footer: View>: View {

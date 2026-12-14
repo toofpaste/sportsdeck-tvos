@@ -38,6 +38,15 @@ import SwiftUI
     didSet { UserDefaults.standard.set(!autoFind, forKey: "public.disabled") }
   }
   @Published var adding = false
+  @Published var premiumReady =
+    !ProcessInfo.processInfo.arguments.contains("--demo")
+    && (UserDefaults.standard.bool(forKey: "se.device") || PremiumLink.saved != nil)
+  @Published var premiumHome = UUID()
+  var premiumBrowser: UIView?
+  func prefersPremium(_ game: Event?) -> Bool {
+    guard premiumReady, !adding, let game, game.current(now) else { return false }
+    return game.coverage == .full || game.coverage == .whiparound
+  }
   @Published var discoveryState = ""
   @Published var checkedChannels = [Channel]()
   var publicCheck: Task<Void, Never>?

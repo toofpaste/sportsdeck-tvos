@@ -61,7 +61,9 @@ struct MainView: View {
       Library().tabItem { Label("Library", systemImage: "bookmark.fill") }.tag(3)
       Search().tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(4)
       Settings().tabItem { Label("Settings", systemImage: "gearshape.fill") }.tag(5)
-    }.background(Color.ink.ignoresSafeArea())
+    }.id(deck.premiumHome)
+      .onChange(of: deck.premiumHome) { _, _ in selected = 0 }
+      .background(Color.ink.ignoresSafeArea())
       .overlay(alignment: .bottom) {
         if let text = deck.alarm {
           Button(text) { deck.alarm = nil }
@@ -168,7 +170,8 @@ struct EventDetail: View {
         if let match = deck.webMatch(game) {
           HStack {
             if match.available(deck.now) {
-              WebFeedButton(match: match, native: deck.candidates(game).isEmpty ? nil : { launch() })
+              WebFeedButton(
+                match: match, native: deck.candidates(game).isEmpty ? nil : { launch() })
             }
             Text("EmbedSE • " + match.serverSummary).font(.caption).foregroundStyle(Color.sea)
           }

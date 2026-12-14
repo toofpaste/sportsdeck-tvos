@@ -218,6 +218,7 @@ struct Settings: View {
       Form {
         Section("StreamEast Premium") {
           PremiumButton(settings: true)
+          PremiumButton(settings: true, playlist: true)
         }
         Section("Phone & computer") {
           TextField("Hub address including port", text: $address)

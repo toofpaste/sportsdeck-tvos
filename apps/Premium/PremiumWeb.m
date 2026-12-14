@@ -27,6 +27,7 @@
 - (id)loadRequest:(NSURLRequest *)request;
 - (id)loadHTMLString:(NSString *)html baseURL:(NSURL *)base;
 - (void)stopLoading;
+- (void)setAllMediaPlaybackSuspended:(BOOL)suspended completionHandler:(void (^)(void))completion;
 - (void)evaluateJavaScript:(NSString *)script completionHandler:(void (^)(id,NSError *))completion;
 @end
 
@@ -59,6 +60,8 @@ static id<SEStore> Store(void) {
 @property(nonatomic,strong) UIView<SEWeb> *web;
 @property(nonatomic,copy) NSSet<NSString *> *mirrors;
 @property(nonatomic,copy) NSString *requestedPath;
+@property(nonatomic) BOOL playback;
+@property(nonatomic) BOOL canSuspend;
 @property(nonatomic,copy) NSString *script;
 @property(nonatomic) BOOL completed;
 @property(nonatomic) BOOL approving;
@@ -133,6 +136,12 @@ static id<SEStore> Store(void) {
 - (void)webView:(id)web didCommitNavigation:(id)nav {
     self.committed = YES;
     self.failure = nil;
+    if (self.canSuspend) {
+        // Never start a player behind the schedule, feed picker or account page.
+        BOOL selected = self.playback && [self.mirrors containsObject:self.web.URL.host.lowercaseString]
+            && [self.web.URL.path isEqual:self.requestedPath];
+        [self.web setAllMediaPlaybackSuspended:!selected completionHandler:nil];
+    }
 }
 - (void)webView:(id)web didFinishNavigation:(id)nav { self.completed = YES; }
 - (void)webView:(id)web didFailNavigation:(id)nav withError:(NSError *)error {
@@ -157,6 +166,11 @@ static NSString *Fixture(NSURL *url, BOOL approved) {
     } else if ([url.path isEqual:@"/"]) {
         NSString *account = approved ? @"<a href='https://auth.streamea.st/my-account/'>My Account</a>" : @"";
         body = [account stringByAppendingString:@"<a hidden class='se-mob-auth-login' href='/login/'>Sign In</a><div id='se-live-matches'><a class='m-card--live' href='/nba/stars-waves/' data-team-names='Stars|Waves'></a></div>"];
+        if (approved) {
+            NSString *teams = [NSString stringWithFormat:@"data-team-names='North Stars|City Waves' data-time='%.0f'",
+                NSDate.date.timeIntervalSince1970 - 600];
+            body = [body stringByReplacingOccurrencesOfString:@"data-team-names='Stars|Waves'" withString:teams];
+        }
     } else {
         body = @"<li class='se-stream is-pro' data-se-stream-user-premium='1'><a class='se-stream__link' href='/nba/stars-waves/3'><span class='se-stream__name'>Stars HD</span></a></li>";
     }
@@ -177,9 +191,11 @@ UIView *PremiumCreate(NSURL *url, NSSet<NSString *> *mirrors, BOOL playback, BOO
         if (!type || !config) return nil;
         config.websiteDataStore = store;
         if ([config respondsToSelector:@selector(setAllowsInlineMediaPlayback:)]) config.allowsInlineMediaPlayback = YES;
-        if ([config respondsToSelector:@selector(setMediaTypesRequiringUserActionForPlayback:)])
-            config.mediaTypesRequiringUserActionForPlayback = playback ? 0 : NSUIntegerMax;
         SEPanel *surface = [[SEPanel alloc] initWithFrame:CGRectZero];
+        surface.canSuspend = [type instancesRespondToSelector:@selector(setAllMediaPlaybackSuspended:completionHandler:)];
+        surface.playback = playback;
+        if ([config respondsToSelector:@selector(setMediaTypesRequiringUserActionForPlayback:)])
+            config.mediaTypesRequiringUserActionForPlayback = (playback || surface.canSuspend) ? 0 : NSUIntegerMax;
         surface.mirrors = mirrors;
         if (![surface allows:url main:YES] || url.query || url.fragment) return nil;
         NSURL *script = [NSBundle.mainBundle URLForResource:@"StreamEast" withExtension:@"js"];
@@ -196,14 +212,30 @@ UIView *PremiumCreate(NSURL *url, NSSet<NSString *> *mirrors, BOOL playback, BOO
 #if DEBUG && TARGET_OS_SIMULATOR
         surface.fixture = fixture;
 #endif
-        return PremiumNavigate(surface, url) ? surface : nil;
+        return PremiumNavigate(surface, url, playback, NO) ? surface : nil;
     } @catch (NSException *exception) { return nil; }
 }
 
-BOOL PremiumNavigate(UIView *surface, NSURL *url) {
+BOOL PremiumNavigate(UIView *surface, NSURL *url, BOOL playback, BOOL handoff) {
     SEPanel *panel = (SEPanel *)surface;
     @try {
         if (!panel.web || ![panel allows:url main:YES] || url.query || url.fragment) return NO;
+        if (!panel.canSuspend && panel.playback != playback) return NO;
+        NSURL *target = url;
+        if (handoff) {
+            // Re-enter the same provider handoff as a fresh visit to the selected
+            // game. Only the allowlisted mirror and public game path leave this view.
+            if (![panel.mirrors containsObject:url.host] || ![url.path isEqual:panel.requestedPath]) return NO;
+            NSString *path = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:YES].percentEncodedPath;
+            if ([path rangeOfString:@"^/[a-z0-9-]+/[a-z0-9_-]+/([1-9][0-9]{0,2}/?)?$"
+                            options:NSRegularExpressionSearch].location == NSNotFound) return NO;
+            NSString *encoded = [path stringByReplacingOccurrencesOfString:@"/" withString:@"%2F"];
+            target = [NSURL URLWithString:[NSString stringWithFormat:
+                @"https://auth.streamea.st/SsoHandoff.php?h=%@&p=%@",url.host,encoded]];
+            if (![panel allows:target main:YES]) return NO;
+        }
+        if (panel.canSuspend) [panel.web setAllMediaPlaybackSuspended:YES completionHandler:nil];
+        panel.playback = playback;
         panel.revision++;
         panel.completed = NO;
         panel.committed = NO;
@@ -222,11 +254,22 @@ BOOL PremiumNavigate(UIView *surface, NSURL *url) {
                 panel.failure = @"HTTP 503";
                 return YES;
             }
+            if ([url.path hasPrefix:@"/nba/"]) {
+                if ([NSProcessInfo.processInfo.arguments containsObject:@"--premium-transition"] && !panel.simulatedApproval) {
+                    panel.failure = @"browser closed";
+                    return YES;
+                }
+                if ([NSProcessInfo.processInfo.arguments containsObject:@"--premium-login-loop"]
+                    || (!handoff && [NSProcessInfo.processInfo.arguments containsObject:@"--premium-recovery"])) {
+                    [panel.web loadHTMLString:@"<title>Log In</title>" baseURL:[NSURL URLWithString:@"https://auth.streamea.st/login/"]];
+                    return YES;
+                }
+            }
             [panel.web loadHTMLString:Fixture(url, panel.simulatedApproval) baseURL:url];
             return YES;
         }
 #endif
-        return [panel.web loadRequest:[NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20]] != nil;
+        return [panel.web loadRequest:[NSURLRequest requestWithURL:target cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20]] != nil;
     } @catch (NSException *exception) { return NO; }
 }
 
@@ -249,9 +292,18 @@ void PremiumRead(UIView *surface, NSString *command, void (^reply)(NSString *jso
             reply(@"{\"state\":\"failed\",\"reason\":\"blocked\"}");
             return;
         }
+        // The website sometimes opens its default numbered feed when entering
+        // a game. Accept only a numeric child of this game, never a different feed
+        // during playback. Allow intermediate account pages time to redirect.
+        NSString *currentPath = panel.web.URL.path;
+        NSString *parent = [panel.requestedPath stringByAppendingString:@"/"];
+        BOOL sameGame = !panel.playback && [currentPath hasPrefix:parent] &&
+            [[currentPath substringFromIndex:parent.length] rangeOfString:@"^[1-9][0-9]{0,2}$"
+                options:NSRegularExpressionSearch].location != NSNotFound;
         if (![command isEqual:@"auth"] && ![command isEqual:@"home"] &&
             ![panel.web.URL.host.lowercaseString isEqual:@"auth.streamea.st"] &&
-            ![panel.web.URL.path isEqual:panel.requestedPath] && !panel.fixture) {
+            ![currentPath isEqual:panel.requestedPath] && !sameGame && !panel.fixture) {
+            if ([currentPath isEqual:@"/connect.php"]) { reply(waiting); return; }
             reply(panel.completed ? @"{\"state\":\"failed\",\"reason\":\"game redirected\"}" : waiting);
             return;
         }
