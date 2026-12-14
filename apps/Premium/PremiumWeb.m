@@ -155,9 +155,10 @@ static NSString *Fixture(NSURL *url, BOOL approved) {
         else body = linked ? @"<title>My Account</title><a href='/logout/'>Sign out</a>" :
             @"<input type='password' autocomplete='current-password'><a href='/auth/google'>Google</a>";
     } else if ([url.path isEqual:@"/"]) {
-        body = @"<a href='https://auth.streamea.st/my-account/'>My Account</a><div id='se-live-matches'><a class='m-card--live' href='/nba/stars-waves/' data-team-names='Stars|Waves'></a></div>";
+        NSString *account = approved ? @"<a href='https://auth.streamea.st/my-account/'>My Account</a>" : @"";
+        body = [account stringByAppendingString:@"<a hidden class='se-mob-auth-login' href='/login/'>Sign In</a><div id='se-live-matches'><a class='m-card--live' href='/nba/stars-waves/' data-team-names='Stars|Waves'></a></div>"];
     } else {
-        body = @"<li class='se-stream is-pro'><a class='se-stream__link' href='/nba/stars-waves/3'><span class='se-stream__name'>Stars HD</span></a></li>";
+        body = @"<li class='se-stream is-pro' data-se-stream-user-premium='1'><a class='se-stream__link' href='/nba/stars-waves/3'><span class='se-stream__name'>Stars HD</span></a></li>";
     }
     if (approved && [url.host isEqual:@"auth.streamea.st"] && ![url.path isEqual:@"/tv"]) {
         // A signed-in mirror can be usable even if the optional account page is down.
@@ -211,6 +212,12 @@ BOOL PremiumNavigate(UIView *surface, NSURL *url) {
         panel.requestedPath = url.path;
 #if DEBUG && TARGET_OS_SIMULATOR
         if (panel.fixture) {
+            static NSUInteger outages = 0;
+            if ([url.path isEqual:@"/"] && [NSProcessInfo.processInfo.arguments containsObject:@"--premium-recovery"]
+                && outages++ < 3) {
+                panel.failure = @"browser closed";
+                return YES;
+            }
             if (panel.simulatedApproval && [url.host isEqual:@"v2.streameast.ph"]) {
                 panel.failure = @"HTTP 503";
                 return YES;
@@ -238,11 +245,12 @@ void PremiumRead(UIView *surface, NSString *command, void (^reply)(NSString *jso
     if (!panel.web || !panel.committed) { reply(waiting); return; }
     @try {
         if (![panel allows:panel.web.URL main:YES] ||
-            ![@[@"auth",@"home",@"game",@"status",@"toggle",@"mute",@"unmute"] containsObject:command]) {
+            ![@[@"auth",@"home",@"game",@"status",@"toggle",@"mute",@"unmute",@"connect"] containsObject:command]) {
             reply(@"{\"state\":\"failed\",\"reason\":\"blocked\"}");
             return;
         }
         if (![command isEqual:@"auth"] && ![command isEqual:@"home"] &&
+            ![panel.web.URL.host.lowercaseString isEqual:@"auth.streamea.st"] &&
             ![panel.web.URL.path isEqual:panel.requestedPath] && !panel.fixture) {
             reply(panel.completed ? @"{\"state\":\"failed\",\"reason\":\"game redirected\"}" : waiting);
             return;

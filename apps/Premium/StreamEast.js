@@ -1,5 +1,5 @@
 // Evaluated only on the device page, account check and approved mirror pages.
-// Never read cookies, tokens, account fields, media addresses or redirect parameters.
+// Never export cookies, tokens, account fields, media addresses or sign-in URLs.
 function streamEast(command) {
   "use strict";
   const page = new URL(location.protocol === "https:" ? location.href : document.baseURI);
@@ -31,20 +31,33 @@ function streamEast(command) {
     if (url.origin !== page.origin || url.username || url.password || url.search || url.hash) return "";
     return url.pathname;
   }
-  // The site can list member-only links even on free pages. Honor its access indicator.
   const membership = one("[data-se-stream-user-premium]")?.dataset.seStreamUserPremium;
-  if (membership !== "1" && one('a.se-mob-auth-login[href*="/login/"],a.se-chrome__cta[href*="/login/"]')) return {state:"guest"};
-  if (membership === "0") return {state:"membership"};
-  if (command === "home" && one("#se-live-matches")) {
+  const login = one('a.se-chrome__cta[href*="/login/"],a.se-mob-auth-login[href*="/login/"]');
+  const signedIn = membership === "1" ||
+    Boolean(one('a[href*="/my-account"],a[href*="/logout"],form[action*="/logout"]'));
+  const guest = Boolean(login && !signedIn);
+  // A public schedule (including a mobile Sign In link) is not a membership check.
+  if (command === "home" && one("#se-live-matches,.m-card--live")) {
     const cards = Array.from(document.querySelectorAll(".m-card--live")).slice(0,500);
-    const signedIn = Boolean(one('a[href*="/my-account"],a[href*="/logout"],form[action*="/logout"]'));
-    return {state:"home",signedIn,rows:cards.map(card => {
+    return {state:"home",signedIn,guest,rows:cards.map(card => {
       const link = card.matches("a") ? card : one("a.m-card__link",card);
       const teams = (card.dataset.teamNames || "").split("|").map(t => t.trim().slice(0,100));
       const name = teams.length === 2 ? teams.join(" vs ") : text(one(".m-card__title",card)) || link?.getAttribute("aria-label");
       return {path:path(link), name:(name || "").slice(0,160), teams, start:Number(card.dataset.time) || 0};
     })};
   }
+  if (command === "connect") {
+    // The mirror's silent iframe may not see the device session. Follow only its
+    // regular Sign In link with an exact same-page return, in the top-level browser.
+    const back = page.origin + "/connect.php?redirect=" + encodeURIComponent(page.pathname);
+    const expected = "https://auth.streamea.st/login/?return_to=" + encodeURIComponent(back);
+    if (!guest || login.href !== expected || page.search || page.hash) return {state:"unavailable"};
+    location.assign(expected);
+    return {state:"wait"};
+  }
+  // The site lists member-only links even on free pages. Always honor its gate.
+  if (guest) return {state:"guest"};
+  if (membership === "0") return {state:"membership"};
   if (command === "game") {
     const sources = Array.from(document.querySelectorAll('.se-stream.is-pro a.se-stream__link, [data-stream-alt-list="b"] a.stream-alt-item-pro'));
     if (sources.length || one(".se-stream, #se-player-root")) {

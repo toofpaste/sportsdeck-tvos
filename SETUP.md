@@ -12,7 +12,9 @@ Open **Settings → StreamEast Premium → Sign in with Google**. Scan the QR co
 
 Choose **StreamEast Premium** on a game or NFL RedZone. Pick a feed from the website’s Premium list. When the game cannot be matched uniquely, choose from the live games. The regular **Watch StreamEast** button still uses the public EmbedSE player. Premium web playback is single-view. The site controls playback and access.
 
-The TV keeps the device page open during approval. If a site cannot load live games, the TV tries up to two alternate sites. An error identifies the affected step without including a login link or code. The globe switches between the supplied mirrors and their v2 hosts. **Sign out** clears this app’s StreamEast website data on this device. Each app needs its own approval. Manage other devices on the [StreamEast account page](https://auth.streamea.st/my-account/). If the web player cannot play a feed, the provider also supports adding a personal **M3U + HLS** link in Direct sources. Keep that link private.
+The TV keeps the device page open during approval. Once your account is connected, it can use the public live schedule when the interactive page fails. Only StreamEast can confirm access to a Premium feed. The app tries the website’s own Sign In link once if a game opens as a guest.
+
+If the schedule still fails after trying up to two alternate websites, press **Select** on **Try again** to keep your session. Press **Right** for **New sign-in code** or **Up** to switch websites. If a game or player fails, **Back** returns to the list. The globe switches between the supplied mirrors and their v2 hosts. **Sign out** clears this app’s StreamEast website data on this device. Each app needs its own approval. Manage other devices on the [StreamEast account page](https://auth.streamea.st/my-account/). If the web player cannot play a feed, the provider also supports adding a personal **M3U + HLS** link in Direct sources. Keep that link private.
 
 ## StreamEast game players
 

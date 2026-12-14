@@ -42,7 +42,7 @@ jobs:
           uv sync --frozen --all-extras
           uv run --frozen --all-extras python -m pytest -q
           node --check static/app.js
-      - run: node --test scripts/tests/match-tv.test.cjs
+      - run: node --test scripts/tests/match-tv.test.cjs scripts/tests/premium.test.cjs
       - run: |
           for script in scripts/ci/*.sh; do bash -n "$script"; done
           docker compose -f deploy/compose.yml --profile '*' config --quiet

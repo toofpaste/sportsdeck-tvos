@@ -130,7 +130,7 @@ def publish():
     notes = Path("release.md")
     notes.write_text(f"""SportsDeck {version} for Apple TV • tvOS 18 or later
 
-Open **Settings → StreamEast Premium → Sign in with Google**. Approve this device on the StreamEast activation page, then choose **StreamEast Premium** on a game to select a member feed. Real account approval and playback need testing with your subscription.
+Open **Settings → StreamEast Premium → Sign in with Google**. Approve this device on the StreamEast activation page, then choose **StreamEast Premium** on a game to select a member feed. If you already approved the TV, start with **Try again** on the error screen. Press **Right** for a new code or **Up** to change websites. The TV can load the schedule separately while StreamEast checks your membership on the game page. Real account approval and playback need testing with your subscription.
 
 Press Select to bring up **Mute**, **Unmute** and **Fullscreen**. Back restores the controls in fullscreen. SportsDeck requests sound after playback begins and keeps a manual mute across server changes.
 

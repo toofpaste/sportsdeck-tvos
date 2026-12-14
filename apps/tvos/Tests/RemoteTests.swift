@@ -208,10 +208,10 @@ extension RemoteTests {
 }
 
 extension RemoteTests {
-  func testPremiumSignInAndGames() {
+  private func openPremium(_ flags: [String]) -> XCUIApplication {
     let app = XCUIApplication()
     let remote = XCUIRemote.shared
-    app.launchArguments = ["--demo", "--embed-fixture", "--premium-transition"]
+    app.launchArguments = ["--demo", "--embed-fixture"] + flags
     app.launch()
     let watch = app.buttons["web-watch"].firstMatch
     XCTAssertTrue(watch.waitForExistence(timeout: 20))
@@ -222,6 +222,55 @@ extension RemoteTests {
     for _ in 0..<3 where !entry.hasFocus { remote.press(.right) }
     XCTAssertTrue(entry.hasFocus, app.debugDescription)
     remote.press(.select)
+    return app
+  }
+
+  private func openPremiumError() -> XCUIApplication {
+    let app = openPremium(["--premium-linked", "--premium-recovery"])
+    let retry = app.buttons["premium-retry"]
+    XCTAssertTrue(retry.waitForExistence(timeout: 16), app.debugDescription)
+    XCTAssertTrue(app.buttons["premium-signout"].exists, app.debugDescription)
+    XCTAssertTrue(retry.wait(for: \.hasFocus, toEqual: true, timeout: 4), app.debugDescription)
+    return app
+  }
+
+  func testPremiumRetryKeepsAccount() {
+    let app = openPremiumError()
+    let capture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    capture.name = "Premium-Recovery"
+    capture.lifetime = .keepAlways
+    add(capture)
+    XCUIRemote.shared.press(.select)
+    let game = app.buttons["premium-game"].firstMatch
+    XCTAssertTrue(game.waitForExistence(timeout: 12), app.debugDescription)
+    XCTAssertTrue(app.buttons["premium-signout"].exists, app.debugDescription)
+    XCTAssertFalse(app.staticTexts["premium-code"].exists, app.debugDescription)
+    XCTAssertTrue(
+      app.staticTexts["StreamEast checks Premium access when you choose a game."].exists,
+      app.debugDescription)
+  }
+
+  func testPremiumNewCodeFromError() {
+    let app = openPremiumError()
+    let remote = XCUIRemote.shared
+    remote.press(.up)
+    XCTAssertTrue(app.buttons["premium-website"].hasFocus, app.debugDescription)
+    remote.press(.down)
+    let newCode = app.buttons["premium-new-code"]
+    if app.buttons["premium-retry"].hasFocus { remote.press(.right) }
+    XCTAssertTrue(newCode.hasFocus, app.debugDescription)
+    remote.press(.left)
+    XCTAssertTrue(app.buttons["premium-retry"].hasFocus, app.debugDescription)
+    remote.press(.right)
+    XCTAssertTrue(newCode.hasFocus, app.debugDescription)
+    remote.press(.select)
+    XCTAssertTrue(
+      app.staticTexts["premium-code"].waitForExistence(timeout: 10), app.debugDescription)
+  }
+
+  func testPremiumSignInAndGames() {
+    let app = openPremium(["--premium-transition"])
+    let remote = XCUIRemote.shared
     XCTAssertTrue(
       app.staticTexts["premium-code"].waitForExistence(timeout: 15), app.debugDescription)
     let capture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

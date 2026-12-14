@@ -25,6 +25,46 @@ final class StreamEastTests: XCTestCase {
       XCTAssertEqual(StreamEast.home(host).host, StreamEast.preferred)
     }
   }
+  func testPublicIndexRejectsUnrelatedRedirects() {
+    let host = StreamEast.preferred
+    for address in [
+      "https://v2.streameast.ph/", "https://v2.streameast.ph/connect.php",
+      "https://auth.streamea.st/SsoHandoff.php",
+    ] {
+      XCTAssertTrue(StreamEast.indexRedirect(URL(string: address)!, host: host))
+    }
+    for address in [
+      "https://example.com/", "https://v2.streameast.ga/",
+      "https://auth.streamea.st/my-account/", "http://v2.streameast.ph/",
+      "https://v2.streameast.ph:8443/", "https://who@v2.streameast.ph/",
+      "https://v2.streameast.ph/nba/stars/",
+    ] {
+      XCTAssertFalse(StreamEast.indexRedirect(URL(string: address)!, host: host))
+    }
+  }
+
+  func testPublicIndexOnlyUsesValidLiveListings() {
+    let title = #"<span class="m-card__title">NFL RedZone</span>"#
+    let zone =
+      #"<a class="m-card m-card--live m-card--event" href="/nfl/nfl-redzone-2/">"# + title + "</a>"
+    let team = """
+      <div class="m-card m-card--live" data-time="1010" data-team-names="Stars|Waves">
+        <a class="m-card__link" href="/nba/stars-vs-waves-1/"></a>
+      </div>
+      """
+    let other = zone.replacingOccurrences(of: "/nfl/nfl-redzone-2/", with: "/nfl/different/")
+    let index = #"<div id="se-live-matches">"# + team + team + zone
+    let invalid =
+      other.replacingOccurrences(of: "m-card--live", with: "m-card--upcoming")
+      + other.replacingOccurrences(of: "/nfl/", with: "//outside.test/")
+      + other.replacingOccurrences(of: "different/", with: "different/?query=1")
+      + other.replacingOccurrences(of: title, with: "") + zone
+    let rows = StreamEast.publicGames(index + invalid)
+    XCTAssertEqual(rows, [row, Row(name: "NFL RedZone", path: "/nfl/nfl-redzone-2/")])
+    XCTAssertTrue(StreamEast.publicGames(team).isEmpty)
+    XCTAssertTrue(StreamEast.publicGames(index + String(repeating: "a", count: 1_000_000)).isEmpty)
+  }
+
   func testDeviceCode() {
     XCTAssertEqual(StreamEast.code("8B4 C2X"), "8B4C2X")
     for display in ["--- ---", "AB@ CD1", "abcdé", "1234567", "123456\n", "３４５６７８", ""] {
