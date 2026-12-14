@@ -6,6 +6,8 @@ Open **Settings → StreamEast Premium → Sign in with Google**. Tap **Open Str
 
 After approval the app returns to **Home**. Select **Watch Premium** or tap a live game. When there’s one exact match, SportsDeck opens the first available Premium feed. Tap **Feeds** to change it. If there’s no exact match, choose the game manually. The **Public servers** button uses EmbedSE separately.
 
+Tap **Fullscreen** to hide the controls and watch the entire picture. Tap the video to bring controls back. On a wide screen, **Fill** crops the top and bottom of a 16:9 picture to remove side bars. Choose **Fit** to restore the full picture and see the scoreboard.
+
 If the game still asks for sign-in, tap **Use Premium playlist** or go to **Settings → StreamEast Premium → Premium playlist**. Open [My Account → IPTV](https://auth.streamea.st/my-account/?tab=iptv) and copy your personal **M3U + HLS** link. Paste the complete HTTPS link in SportsDeck and tap **Connect playlist**. Keep the link private. No companion is needed.
 
 A working link is saved in this iPhone’s Keychain. The app returns to Home. When you choose a game, SportsDeck opens the saved playlist first, with matching team feeds listed at the top when available. Select a channel to play. **Use website** switches back to the browser. **Remove playlist** forgets only the link. **Sign out** clears both website data and the saved Premium link on this device. Each device needs its own setup.

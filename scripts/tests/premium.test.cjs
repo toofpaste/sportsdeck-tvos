@@ -42,7 +42,7 @@ test("A mobile login link cannot suppress the public schedule or prove sign-in",
 });
 
 test("Guest links and inactive memberships do not unlock Premium", () => {
-  for (const command of ["game", "status", "toggle", "unmute"]) {
+  for (const command of ["game", "status", "fullscreen", "toggle", "unmute"]) {
     assert.equal(site({login:signIn, membership:"0"}).read(command).state, "guest");
     assert.equal(site({account:true, membership:"0"}).read(command).state, "membership");
   }
@@ -61,4 +61,48 @@ test("Only the published first-party login link back to this exact game can be f
     page.read("connect");
     assert.deepEqual(page.navigations, []);
   }
+});
+
+test("Premium fullscreen clears both headers, repairs clipped parents and preserves the running video", () => {
+  function element(doc, parent) {
+    const rules = new Map();
+    return {ownerDocument:doc, parentElement:parent, contains:() => false, style:{
+      setProperty(name, value, priority) {rules.set(name, [value, priority]);},
+      getPropertyValue(name) {return rules.get(name)?.[0];},
+      getPropertyPriority(name) {return rules.get(name)?.[1];}
+    }};
+  }
+  const outer = {}, inner = {};
+  const nav = element(outer), bar = element(inner);
+  const main = element(outer);
+  const root = element(outer, main);
+  const frame = element(outer, root);
+  const wrapper = element(inner);
+  const video = Object.assign(element(inner, wrapper), {paused:false, videoWidth:1920, volume:1});
+  outer.querySelector = selector => selector === "#se-player-root" ? root : null;
+  outer.querySelectorAll = () => [nav];
+  root.querySelector = selector => selector === "iframe#iframe" ? frame : null;
+  frame.contentDocument = inner;
+  inner.querySelector = selector => selector === "video" ? video : null;
+  inner.querySelectorAll = () => [bar];
+  const read = vm.runInNewContext("(" + source + ")", {
+    URL, document:outer, location:{protocol:"https:", href:origin + game + "3"}
+  });
+  assert.equal(read("status").playing, true);
+  assert.equal(video.style.getPropertyValue("object-fit"), "contain");
+  main.style.setProperty("transform", "translateY(90px)", "important");
+  nav.style.setProperty("display", "block", "important");
+  video.style.setProperty("height", "50vh", "important");
+  assert.equal(read("fullscreen", true).playing, true);
+  for (const node of [main, root, frame, wrapper, video]) {
+    assert.equal(node.style.getPropertyValue("transform"), "none");
+    assert.equal(node.style.getPropertyValue("contain"), "none");
+    assert.equal(node.style.getPropertyValue("inset"), "0px");
+    assert.equal(node.style.getPropertyValue("width"), "100vw");
+    assert.equal(node.style.getPropertyValue("height"), "100vh");
+  }
+  for (const header of [nav, bar]) assert.equal(header.style.getPropertyValue("display"), "none");
+  assert.equal(video.style.getPropertyValue("object-fit"), "cover");
+  assert.equal(read("fullscreen").playing, true);
+  assert.equal(video.style.getPropertyValue("object-fit"), "contain");
 });

@@ -1,6 +1,6 @@
 // Evaluated only on the device page, account check and approved mirror pages.
 // Never export cookies, tokens, account fields, media addresses or sign-in URLs.
-function streamEast(command) {
+function streamEast(command, fill) {
   "use strict";
   const page = new URL(location.protocol === "https:" ? location.href : document.baseURI);
   const one = (selector, root = document) => root.querySelector(selector);
@@ -68,17 +68,42 @@ function streamEast(command) {
   }
   if (command === "home" || command === "game" || command === "auth") return {state:"wait"};
   // Let the first-party player keep handling the broadcast, including all access checks.
-  const root = one("#se-player-root");
-  const frame = one("iframe#iframe",root || document);
-  if (!root && !frame) return {state:"wait"};
-  function fit(element) {
-    if (!element || element.dataset.deckSized) return;
-    element.dataset.deckSized = "1";
-    element.style.cssText += ";position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;object-fit:contain!important;margin:0!important;padding:0!important;z-index:2147483645!important;background:black!important;transform:none!important";
+  const root = one("#se-player-root") || one(".se-player");
+  const frame = one("iframe#iframe",root || document) ||
+    (root && one('iframe[allowfullscreen],iframe[allow*="fullscreen"]',root));
+  const video = frame?.contentDocument?.querySelector("video") ||
+    (root ? one("video",root) : one(".streameast-video-page video"));
+  if (!root && !frame && !video) return {state:"wait"};
+  // The website can restyle or replace its player after it starts. Repair just
+  // the changed declarations on each check, without moving or restarting media.
+  function apply(node, rules) {
+    const style = node.style;
+    for (const [key, value] of Object.entries(rules)) {
+      if (style.getPropertyValue(key) !== value || style.getPropertyPriority(key) !== "important")
+        style.setProperty(key, value, "important");
+    }
   }
-  fit(root);
-  fit(frame);
-  const video = frame?.contentDocument?.querySelector("video") || one("video",root || document);
+  function fit(surface) {
+    const doc = surface.ownerDocument;
+    for (const bar of doc.querySelectorAll(".se-chrome,.se-chrome-drawer,.se-mob-header,nav.se-chrome__prime")) {
+      if (!bar.contains(surface)) apply(bar, {display:"none"});
+    }
+    // A fixed child is still clipped by transformed or paint-contained parents.
+    // Flatten those containing blocks in both the page and the player document.
+    const bounds = {
+      display:"block", position:"fixed", inset:"0px", margin:"0px", padding:"0px",
+      "border-width":"0px", "border-radius":"0px", "box-sizing":"border-box",
+      width:"100vw", height:"100vh", "min-width":"0px", "min-height":"0px",
+      "max-width":"none", "max-height":"none", "aspect-ratio":"auto",
+      transform:"none", translate:"none", scale:"none", filter:"none", perspective:"none",
+      "will-change":"auto", contain:"none", "clip-path":"none", overflow:"hidden",
+      "z-index":"2147483647"
+    };
+    for (let node = surface; node; node = node.parentElement) apply(node, bounds);
+    apply(surface, {"object-fit":fill ? "cover" : "contain", "object-position":"50% 50%", "background-color":"black"});
+  }
+  if (frame) fit(frame);
+  else if (!video) fit(root);
   if (!video) return {state:"player"};
   fit(video);
   video.playsInline = true;

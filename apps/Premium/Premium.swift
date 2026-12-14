@@ -137,6 +137,8 @@ private struct PremiumScreen: View {
   @State private var choosingMirror = false
   @State private var confirmClear = false
   @State private var controls = true
+  @State private var playerReady = false
+  @State private var fillPicture = false
   @State private var mute = false
   @State private var actualMute: Bool?
   @State private var previousAudio: UUID?
@@ -151,11 +153,12 @@ private struct PremiumScreen: View {
 
   var body: some View {
     ZStack {
-      Color.ink.ignoresSafeArea()
+      (step == .watch ? Color.black : Color.ink).ignoresSafeArea()
       if let web {
         PremiumSurface(web: web).id(ObjectIdentifier(web))
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
           .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
-          .opacity(step == .watch ? 1 : 0.001)
+          .opacity(step == .watch && playerReady ? 1 : 0.001)
       }
       if step == .watch {
         player
@@ -189,11 +192,15 @@ private struct PremiumScreen: View {
         }.padding(.horizontal, spacing).padding(.vertical, spacing / 2)
       }
     }
+    .onChange(of: controls) { _, visible in
+      if step == .watch && !visible { send("fullscreen") }
+    }
     #if os(tvOS)
       .onExitCommand { back() }
       .onPlayPauseCommand { if step == .watch { send("toggle") } }
     #else
       .buttonStyle(.bordered).tint(.sea).statusBarHidden()
+      .persistentSystemOverlays(step == .watch && !controls ? .hidden : .automatic)
     #endif
     .sheet(isPresented: $choosingMirror) { mirrors }
     .alert("Sign out on this device?", isPresented: $confirmClear) {
@@ -449,6 +456,14 @@ private struct PremiumScreen: View {
               send(mute ? "mute" : "unmute")
             }
             Button("Fullscreen") { controls = false }
+            #if os(iOS)
+              Button(fillPicture ? "Fit" : "Fill") {
+                fillPicture.toggle()
+                controls = false
+              }
+              .accessibilityHint(
+                "Switch between the entire picture and a cropped edge-to-edge view.")
+            #endif
             Button("Retry") { begin(.watch) }
           }.frame(maxWidth: .infinity)
         }.padding(spacing).background(
@@ -460,7 +475,7 @@ private struct PremiumScreen: View {
       } label: {
         Color.clear.contentShape(Rectangle())
       }
-      .buttonStyle(SurfaceStyle()).accessibilityLabel("Show controls")
+      .buttonStyle(SurfaceStyle()).ignoresSafeArea().accessibilityLabel("Show controls")
       #if os(tvOS)
         .onMoveCommand { _ in controls = true }
       #endif
@@ -515,6 +530,7 @@ private struct PremiumScreen: View {
       fallback = nil
     }
     step = newStep
+    playerReady = false
     message = ""
     controls = true
     actualMute = nil
@@ -631,11 +647,11 @@ private struct PremiumScreen: View {
   }
   private func send(_ command: String) {
     guard let web else { return }
-    PremiumRead(web, command) { _ in }
+    PremiumRead(web, command, fillPicture) { _ in }
   }
   private func read(_ view: UIView, _ command: String) async -> StreamEast.Page? {
     let json: String = await withCheckedContinuation { continuation in
-      PremiumRead(view, command) { continuation.resume(returning: $0) }
+      PremiumRead(view, command, fillPicture) { continuation.resume(returning: $0) }
     }
     return try? JSONDecoder().decode(StreamEast.Page.self, from: Data(json.utf8))
   }
@@ -813,7 +829,10 @@ private struct PremiumScreen: View {
         }
         step = .feeds
         return
+      case "player" where step == .watch:
+        playerReady = true
       case "video" where step == .watch:
+        playerReady = true
         actualMute = answer?.muted
         if answer?.playing == true {
           message = "Playing"

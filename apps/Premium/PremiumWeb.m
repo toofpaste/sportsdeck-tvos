@@ -78,7 +78,8 @@ static id<SEStore> Store(void) {
 }
 - (BOOL)allows:(NSURL *)url main:(BOOL)main {
     if (!url) return NO;
-    if (self.fixture && [url.absoluteString isEqualToString:@"about:blank"]) return YES;
+    if (self.fixture && ([url.absoluteString isEqualToString:@"about:blank"] ||
+                         (!main && [url.absoluteString isEqualToString:@"about:srcdoc"]))) return YES;
     if (!main && [url.absoluteString isEqualToString:@"about:blank"]) return YES;
     if (![url.scheme.lowercaseString isEqualToString:@"https"] || url.user || url.password ||
         (url.port && url.port.integerValue != 443)) return NO;
@@ -171,6 +172,23 @@ static NSString *Fixture(NSURL *url, BOOL approved) {
                 NSDate.date.timeIntervalSince1970 - 600];
             body = [body stringByReplacingOccurrencesOfString:@"data-team-names='Stars|Waves'" withString:teams];
         }
+    } else if ([url.path isEqual:@"/nba/stars-waves/3"]) {
+        // A fixed header and a paint-contained parent once shifted the entire
+        // player down despite a correct videoWidth. No network or autoplay.
+        head = @"<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>"
+            "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; frame-src 'self' about:; img-src data:; style-src 'unsafe-inline'\">";
+        NSString *pattern = @"<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='900'>"
+            "<path fill='#117569' d='M0 0h1600v900H0z'/><path stroke='#6dffd7' fill='none' stroke-width='12' d='M6 6h1588v888H6z'/>"
+            "<circle cx='800' cy='450' r='176' fill='none' stroke='white' stroke-width='7'/>"
+            "<path stroke='white' stroke-width='4' d='M800 0v900M0 450h1600'/></svg>";
+        NSString *poster = [[pattern dataUsingEncoding:NSUTF8StringEncoding] base64EncodedStringWithOptions:0];
+        body = [NSString stringWithFormat:
+            @"<header class='se-chrome' style='position:fixed;inset:0 0 auto;height:90px;z-index:2147483647;background:red'>Test navigation</header>"
+            "<main style='transform:translateZ(0);contain:paint;overflow:hidden;margin:100px 60px;height:50vh'>"
+            "<div data-se-stream-user-premium='1' id='se-player-root'>"
+            "<iframe id='iframe' srcdoc=\"<div style='filter:brightness(1);padding-top:45px'>"
+            "<video playsinline poster='data:image/svg+xml;base64,%@'></video></div>\"></iframe>"
+            "</div></main>", poster];
     } else {
         body = @"<li class='se-stream is-pro' data-se-stream-user-premium='1'><a class='se-stream__link' href='/nba/stars-waves/3'><span class='se-stream__name'>Stars HD</span></a></li>";
     }
@@ -273,7 +291,7 @@ BOOL PremiumNavigate(UIView *surface, NSURL *url, BOOL playback, BOOL handoff) {
     } @catch (NSException *exception) { return NO; }
 }
 
-void PremiumRead(UIView *surface, NSString *command, void (^reply)(NSString *json)) {
+void PremiumRead(UIView *surface, NSString *command, BOOL fill, void (^reply)(NSString *json)) {
     SEPanel *panel = (SEPanel *)surface;
     NSString *waiting = @"{\"state\":\"wait\"}";
     if (panel.approving) {
@@ -288,7 +306,7 @@ void PremiumRead(UIView *surface, NSString *command, void (^reply)(NSString *jso
     if (!panel.web || !panel.committed) { reply(waiting); return; }
     @try {
         if (![panel allows:panel.web.URL main:YES] ||
-            ![@[@"auth",@"home",@"game",@"status",@"toggle",@"mute",@"unmute",@"connect"] containsObject:command]) {
+            ![@[@"auth",@"home",@"game",@"status",@"toggle",@"mute",@"unmute",@"connect",@"fullscreen"] containsObject:command]) {
             reply(@"{\"state\":\"failed\",\"reason\":\"blocked\"}");
             return;
         }
@@ -308,7 +326,8 @@ void PremiumRead(UIView *surface, NSString *command, void (^reply)(NSString *jso
             return;
         }
         NSUInteger revision = panel.revision;
-        NSString *source = [NSString stringWithFormat:@"JSON.stringify((%@)('%@'))",panel.script,command];
+        NSString *source = [NSString stringWithFormat:@"JSON.stringify((%@)('%@',%@))",
+                            panel.script, command, fill ? @"true" : @"false"];
         [panel.web evaluateJavaScript:source completionHandler:^(id result, NSError *error) {
             if (panel.revision != revision || !panel.web) { reply(waiting); return; }
             if (error || ![result isKindOfClass:NSString.class] || [result length] > 400000) {
