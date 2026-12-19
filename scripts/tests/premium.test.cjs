@@ -42,7 +42,7 @@ test("A mobile login link cannot suppress the public schedule or prove sign-in",
 });
 
 test("Guest links and inactive memberships do not unlock Premium", () => {
-  for (const command of ["game", "status", "fullscreen", "toggle", "unmute"]) {
+  for (const command of ["game", "status", "fullscreen", "toggle", "unmute", "pip", "pipStatus", "restore"]) {
     assert.equal(site({login:signIn, membership:"0"}).read(command).state, "guest");
     assert.equal(site({account:true, membership:"0"}).read(command).state, "membership");
   }
@@ -105,4 +105,69 @@ test("Premium fullscreen clears both headers, repairs clipped parents and preser
   assert.equal(video.style.getPropertyValue("object-fit"), "cover");
   assert.equal(read("fullscreen").playing, true);
   assert.equal(video.style.getPropertyValue("object-fit"), "contain");
+});
+
+function picturePlayer(overrides = {}) {
+  const doc = {pictureInPictureEnabled:true};
+  const changes = [];
+  const video = {
+    ownerDocument: doc, paused:false, ended:false, videoWidth:1920, webkitPresentationMode:"inline",
+    webkitSupportsPresentationMode: mode => mode === "picture-in-picture",
+    webkitSetPresentationMode(mode) { changes.push(mode); this.webkitPresentationMode = mode; },
+    ...overrides
+  };
+  doc.querySelector = selector => selector === "video" ? video : null;
+  const frame = {contentDocument:doc};
+  const root = {querySelector:selector => selector === "iframe#iframe" ? frame : null};
+  const document = {querySelector:selector => selector === "#se-player-root" ? root : null};
+  const read = vm.runInNewContext("(" + source + ")", {
+    URL, document, location:{protocol:"https:", href:origin + game + "3"}
+  });
+  return {read, doc, video, frame, changes};
+}
+
+test("PiP enters and restores the same playing video once, including a nested player", () => {
+  const {read, changes, video} = picturePlayer();
+  assert.equal(read("pipStatus").state, "inline");
+  assert.equal(read("pip").state, "requested");
+  assert.equal(read("pipStatus").state, "pip");
+  assert.equal(read("pip").state, "pip");
+  assert.equal(read("restore").state, "inline");
+  read("restore");
+  assert.deepEqual(changes, ["picture-in-picture", "inline"]);
+  assert.equal(video.paused, false);
+});
+
+test("PiP respects pause, missing media, permissions and unsupported frames", () => {
+  for (const options of [{paused:true}, {ended:true}, {videoWidth:0}]) {
+    const {read, changes} = picturePlayer(options);
+    assert.equal(read("pip").state, "paused");
+    assert.deepEqual(changes, []);
+  }
+  for (const options of [{disablePictureInPicture:true}, {webkitSupportsPresentationMode:() => false},
+    {webkitSetPresentationMode:() => {throw Error("denied");}}]) {
+    const {read, changes} = picturePlayer(options);
+    assert.equal(read("pip").state, "unavailable");
+    assert.deepEqual(changes, []);
+  }
+  const {read, doc, frame, changes} = picturePlayer();
+  doc.pictureInPictureEnabled = false;
+  assert.equal(read("pip").state, "unavailable");
+  frame.contentDocument = null;
+  assert.equal(read("pip").state, "unavailable");
+  assert.deepEqual(changes, []);
+});
+
+test("PiP also uses the standard API and detects an asynchronous refusal", async () => {
+  const {read, doc, video} = picturePlayer({webkitSetPresentationMode:undefined});
+  video.requestPictureInPicture = async () => {throw Error("denied");};
+  assert.equal(read("pip").state, "requested");
+  await Promise.resolve();
+  assert.equal(read("pipStatus").state, "inline");
+  video.requestPictureInPicture = async () => {doc.pictureInPictureElement = video;};
+  doc.exitPictureInPicture = async () => {doc.pictureInPictureElement = null;};
+  assert.equal(read("pip").state, "requested");
+  assert.equal(read("pipStatus").state, "pip");
+  read("restore");
+  assert.equal(read("pipStatus").state, "inline");
 });

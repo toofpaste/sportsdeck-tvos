@@ -12,6 +12,12 @@ If the game still asks for sign-in, tap **Use Premium playlist** or go to **Sett
 
 A working link is saved in this iPhone’s Keychain. The app returns to Home. When you choose a game, SportsDeck opens the saved playlist first, with matching team feeds listed at the top when available. Select a channel to play. **Use website** switches back to the browser. **Remove playlist** forgets only the link. **Sign out** clears both website data and the saved Premium link on this device. Each device needs its own setup.
 
+## Picture in Picture
+
+Turn on **Settings → General → Picture in Picture → Start PiP Automatically** on your iPhone. Play a game fullscreen, then swipe Home or switch apps. Tap the floating video to see the controls and return to SportsDeck. Force-quitting the app ends playback.
+
+Use a single native feed or expand one game from multiview. The other tiles pause while you're away. With the Premium website, choose **Fullscreen** or **Fill** before leaving. If the website needs a tap, open the player controls and tap the **Picture in Picture** icon before switching apps. Support varies by website and feed. For native iOS playback, use your Premium playlist.
+
 ## Install
 
 1. Open [Releases](https://github.com/toofpaste/sportsdeck-tvos/releases) and choose **SportsDeck for iPhone**. Download the file ending in **-ios-unsigned.ipa** and SHA256SUMS. Compare the file hash with Get-FileHash in PowerShell or shasum -a 256 on a Mac.

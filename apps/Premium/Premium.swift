@@ -139,6 +139,11 @@ private struct PremiumScreen: View {
   @State private var controls = true
   @State private var playerReady = false
   @State private var fillPicture = false
+  #if os(iOS)
+    @State private var automaticPicture = false
+    @State private var requestingPicture = false
+    @State private var pictureNotice: String?
+  #endif
   @State private var mute = false
   @State private var actualMute: Bool?
   @State private var previousAudio: UUID?
@@ -201,6 +206,32 @@ private struct PremiumScreen: View {
     #else
       .buttonStyle(.bordered).tint(.sea).statusBarHidden()
       .persistentSystemOverlays(step == .watch && !controls ? .hidden : .automatic)
+      // WebKit can suspend a page before SwiftUI reports .background. Hand the
+      // currently playing, fullscreen video to the system while it's still live.
+      .onReceive(
+        NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)
+      ) { _ in
+        guard step == .watch, playerReady, !controls, !automaticPicture, !requestingPicture else {
+          return
+        }
+        automaticPicture = true
+        send("pip")
+      }
+      .onChange(of: scene) { _, phase in
+        guard phase == .active, automaticPicture else { return }
+        automaticPicture = false
+        if step == .watch { send("restore") }
+      }
+      .alert(
+        "Picture in Picture",
+        isPresented: Binding(
+          get: { pictureNotice != nil }, set: { if !$0 { pictureNotice = nil } }
+        )
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(pictureNotice ?? "")
+      }
     #endif
     .sheet(isPresented: $choosingMirror) { mirrors }
     .alert("Sign out on this device?", isPresented: $confirmClear) {
@@ -443,6 +474,15 @@ private struct PremiumScreen: View {
             Text(feed?.name ?? "Premium").font(.headline).lineLimit(1)
             Spacer()
             Text(message).font(.caption).lineLimit(2)
+            #if os(iOS)
+              Button {
+                Task { await startPicture() }
+              } label: {
+                Image(systemName: "pip.enter").frame(minWidth: 32, minHeight: 30)
+              }
+              .accessibilityLabel("Picture in Picture")
+              .disabled(!playerReady || requestingPicture)
+            #endif
           }
           HStack(spacing: spacing) {
             Button("Feeds") { back() }
@@ -482,7 +522,37 @@ private struct PremiumScreen: View {
     }
   }
 
+  #if os(iOS)
+    private func startPicture() async {
+      guard step == .watch, let page = web, !requestingPicture else { return }
+      requestingPicture = true
+      defer { requestingPicture = false }
+      let result = await read(page, "pip")
+      guard web === page, step == .watch else { return }
+      switch result?.state {
+      case "pip": return
+      case "paused":
+        pictureNotice = "Play the video before starting Picture in Picture."
+        return
+      case "requested":
+        // The browser may reject a request asynchronously, even on a supported phone.
+        try? await Task.sleep(for: .seconds(2))
+        guard web === page, scene == .active, step == .watch else { return }
+        if await read(page, "pipStatus")?.state == "pip" { return }
+      default: break
+      }
+      if web === page, step == .watch {
+        pictureNotice =
+          "This feed couldn't open a floating window. Try another feed or your Premium playlist."
+      }
+    }
+  #endif
+
   private func closePage() {
+    #if os(iOS)
+      automaticPicture = false
+      pictureNotice = nil
+    #endif
     if let web { PremiumClose(web) }
     web = nil
     code = ""

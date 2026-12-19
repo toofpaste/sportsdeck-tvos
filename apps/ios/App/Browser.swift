@@ -28,6 +28,7 @@ struct VideoBrowser: View {
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = .nonPersistent()
     configuration.allowsInlineMediaPlayback = true
+    configuration.allowsPictureInPictureMediaPlayback = true
     let page = WKWebView(frame: .zero, configuration: configuration)
     page.allowsBackForwardNavigationGestures = true
     page.load(URLRequest(url: url))

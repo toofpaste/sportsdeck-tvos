@@ -9,10 +9,12 @@ extension Color {
 }
 @main struct SportsDeckApp: App {
   @StateObject var deck = Deck()
+  @StateObject private var picture = PhonePictureInPicture()
   @Environment(\.scenePhase) var scene
   var body: some Scene {
     WindowGroup {
-      MainView().environmentObject(deck).preferredColorScheme(.dark).tint(.sea)
+      MainView().environmentObject(deck).environmentObject(picture).preferredColorScheme(.dark)
+        .tint(.sea)
         .task { await deck.maintain() }
         .task(id: deck.canFetchSchedules ? 1 : deck.autoFind ? 0 : -1) {
           await deck.followMatches()
@@ -30,15 +32,12 @@ extension Color {
         ) { note in
           guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
           deck.interrupted = raw == AVAudioSession.InterruptionType.began.rawValue
-          if !deck.interrupted && deck.active {
-            for t in deck.tiles where t.playing { t.player.play() }
+          if !deck.interrupted {
+            picture.resumeAfterInterruption(deck)
           }
         }
         .onChange(of: scene) { _, phase in
-          deck.active = phase == .active
-          for t in deck.tiles {
-            if deck.active && t.playing { t.player.play() } else { t.player.pause() }
-          }
+          picture.changePhase(to: phase, deck: deck)
         }
         .onReceive(
           NotificationCenter.default.publisher(

@@ -2,6 +2,7 @@
 
 | Feature | Implemented path | Evidence and limits |
 |---|---|---|
+| iPhone Picture in Picture | AVKit manages the visible fullscreen native player. The Premium website uses WebKit presentation controls on leaving fullscreen playback for another app, with a manual PiP button. | Simulator checks cover leaving and returning, including paused playback. Web tests cover nested video, permission denial and restoration. Verify the floating window on an iPhone with Start PiP Automatically enabled. Website support varies. |
 | tvOS playback | SwiftUI and AVPlayer, four tiles, audio owner, source picker, recovery, library | Device-target compilation and simulator launch. No physical playback test. Requires AVPlayer-compatible media, normally HLS, MP4 or M4V. No generic raw MPEG-TS or DRM support. |
 | Automatic discovery | Seven public playlists, U.S. affiliates, XMLTV and same-origin direct playlist guide discovery | 458 distinct HTTPS candidates in a Linux sample. Links can expire, fail or be geo-restricted. No continuous station scanning. |
 | StreamEast Premium | [Device approval](https://help.streamea.st/watching/chromecast-airplay/chromecast-airplay-qr-login/) in the provider’s own website, linked browser profile, Premium game and feed picker | The owner confirmed playback and reported a persistent website header on Apple TV and iPhone. Premium video now fills the viewport with a choice of Fit or Fill on iPhone. Simulator tests use an embedded test page with a fixed navigation bar. Check the final framing and sound on hardware with a member feed. |

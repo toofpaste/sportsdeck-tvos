@@ -45,6 +45,7 @@ def macho(data):
         "Unexpected non-system dylib",
     )
     require(any("/AVFoundation" in x for x in libraries), "Missing AVFoundation")
+    require(any("/AVKit" in x for x in libraries), "Missing AVKit")
 
 
 def validate(filename, expected=None):
@@ -76,6 +77,7 @@ def validate(filename, expected=None):
                 n,
             )
         info = plistlib.loads(z.read(root + "Info.plist"))
+        require(info.get("UIBackgroundModes") == ["audio"], "Expected background media playback")
         require(
             info["CFBundleIdentifier"] == "tv.sportsdeck.iphone"
             and info["CFBundleExecutable"] == "SportsDeck",

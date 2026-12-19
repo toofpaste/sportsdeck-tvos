@@ -95,7 +95,8 @@ def publish():
         upstreams=json.loads(Path("upstreams.lock.json").read_text()),
         tests=[
             "Swift package passed",
-            "iPhone landscape simulator touch, schedule and multiview tests passed",
+            "iPhone simulator touch, background and return, schedule and multiview tests passed",
+            "Picture in Picture web command tests passed",
             "device binary and resource inspection passed",
             "companion archive tests passed",
         ],
@@ -117,6 +118,9 @@ def publish():
     notes.write_text(f"""SportsDeck {version} · iPhone · iOS 18 or later · Landscape
 
 Download **{ipa.name}** and use your iOS signer. This is an unsigned iPhone device build.
+
+Play one game fullscreen and swipe Home to use Picture in Picture. Turn on **Start PiP Automatically** in iPhone Settings. For Premium web feeds, you can also tap the Picture in Picture icon before leaving. Support depends on the site and feed. Force-quitting ends playback.
+
 Open **Settings → StreamEast Premium → Sign in with Google**. Approval returns you to Home. Premium fullscreen now hides the website header. Tap **Fill** for edge-to-edge video with some cropping or **Fit** for the whole picture. Select a game or **Watch Premium** to try Premium first. If sign-in repeats, choose **Premium playlist** in Settings and paste your private M3U + HLS link from My Account → IPTV. Real account approval and playback need testing with your subscription.
 
 StreamEast game discovery uses EmbedSE. Use Servers to choose a team feed or Open in browser to try Safari. Online status does not guarantee video. Multiview requires native feeds. The Windows companion is optional.

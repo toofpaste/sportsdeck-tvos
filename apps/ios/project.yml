@@ -49,6 +49,7 @@ targets:
         CFBundleDisplayName: SportsDeck
         UILaunchScreen: {}
         UIStatusBarHidden: true
+        UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight

@@ -73,6 +73,32 @@ function streamEast(command, fill) {
     (root && one('iframe[allowfullscreen],iframe[allow*="fullscreen"]',root));
   const video = frame?.contentDocument?.querySelector("video") ||
     (root ? one("video",root) : one(".streameast-video-page video"));
+  // Keep the website's session and stream inside the original WebKit player.
+  // This command runs once per handoff, never on the status polling timer.
+  if (command === "pip" || command === "restore" || command === "pipStatus") {
+    if (!video) return {state:"unavailable"};
+    const doc = video.ownerDocument;
+    const mode = "picture-in-picture";
+    const active = video.webkitPresentationMode === mode || doc.pictureInPictureElement === video;
+    try {
+      if (command === "pipStatus") return {state:active ? "pip" : "inline"};
+      if (command === "restore") {
+        if (active && video.webkitPresentationMode === mode) video.webkitSetPresentationMode("inline");
+        else if (active && doc.exitPictureInPicture) doc.exitPictureInPicture().catch(() => {});
+        return {state:"inline"};
+      }
+      if (active) return {state:"pip"};
+      if (video.paused || video.ended || !video.videoWidth) return {state:"paused"};
+      if (video.disablePictureInPicture || doc.pictureInPictureEnabled === false)
+        return {state:"unavailable"};
+      if (video.webkitSetPresentationMode && video.webkitSupportsPresentationMode?.(mode)) {
+        video.webkitSetPresentationMode(mode);
+      } else if (video.requestPictureInPicture) {
+        video.requestPictureInPicture().catch(() => {});
+      } else return {state:"unavailable"};
+      return {state:"requested"};
+    } catch { return {state:"unavailable"}; }
+  }
   if (!root && !frame && !video) return {state:"wait"};
   // The website can restyle or replace its player after it starts. Repair just
   // the changed declarations on each check, without moving or restarting media.

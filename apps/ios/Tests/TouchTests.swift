@@ -63,6 +63,30 @@ final class TouchTests: XCTestCase {
     tap("Stop Playback")
   }
 
+  func testFullscreenBackgroundAndReturn() {
+    launch()
+    tap("primary-watch")
+    let tile = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tile-demo'"))
+      .firstMatch
+    XCTAssertTrue(tile.waitForExistence(timeout: 10))
+    let playing = NSPredicate(format: "value CONTAINS[c] 'playing'")
+    expectation(for: playing, evaluatedWith: tile)
+    waitForExpectations(timeout: 20)
+    tap("Hide controls")
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(
+      app.wait(for: .runningBackground, timeout: 8) || app.state == .runningBackgroundSuspended)
+    capture("iPhone-Background")
+    app.activate()
+    XCTAssertTrue(tile.waitForExistence(timeout: 10))
+    tile.tap()
+    tap("Pause")
+    XCUIDevice.shared.press(.home)
+    app.activate()
+    XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 8))
+    tap("Stop Playback")
+  }
+
   func testLeagueGuideAndSettings() {
     launch()
     tap("Sports")
@@ -146,6 +170,11 @@ extension TouchTests {
     XCTAssertTrue(app.staticTexts["Stars HD"].exists, app.debugDescription)
     XCTAssertTrue(
       app.staticTexts["Press Play to start"].waitForExistence(timeout: 10), app.debugDescription)
+    tap("Picture in Picture")
+    XCTAssertTrue(
+      app.staticTexts["Play the video before starting Picture in Picture."].waitForExistence(
+        timeout: 6))
+    tap("OK")
     tap("Fullscreen")
     XCTAssertTrue(app.buttons["Show controls"].waitForExistence(timeout: 5), app.debugDescription)
     XCTAssertFalse(app.buttons["Feeds"].exists)

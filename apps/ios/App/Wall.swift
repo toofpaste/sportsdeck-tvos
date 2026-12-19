@@ -21,6 +21,8 @@ struct Wall: View {
               ForEach(Array(tiles.dropFirst(row * columns).prefix(columns))) { tile in
                 TileView(
                   tile: tile, audible: deck.focusAudio == tile.id, controls: controls,
+                  fullscreen: tiles.count == 1 && menu == nil && deck.showPlayer
+                    && !deck.usingWebPlayer,
                   tap: {
                     if !controls || tiles.count == 1 { controls.toggle() }
                     if tiles.count > 1 { deck.listen(tile.id) }
@@ -85,12 +87,12 @@ struct Wall: View {
 struct TileView: View {
   @EnvironmentObject var deck: Deck
   @ObservedObject var tile: Tile
-  let audible: Bool, controls: Bool
+  let audible: Bool, controls: Bool, fullscreen: Bool
   let tap: () -> Void, menu: () -> Void
   var body: some View {
     ZStack(alignment: .bottom) {
       Button(action: tap) {
-        Video(player: tile.player).allowsHitTesting(false)
+        PhoneVideo(tile: tile, fullscreen: fullscreen).allowsHitTesting(false)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .background(Color.black).contentShape(Rectangle())
       }

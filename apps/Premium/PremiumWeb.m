@@ -208,6 +208,9 @@ UIView *PremiumCreate(NSURL *url, NSSet<NSString *> *mirrors, BOOL playback, BOO
         id<SEConfig> config = [NSClassFromString(@"WKWebViewConfiguration") new];
         if (!type || !config) return nil;
         config.websiteDataStore = store;
+#if TARGET_OS_IOS
+        ((WKWebViewConfiguration *)config).allowsPictureInPictureMediaPlayback = YES;
+#endif
         if ([config respondsToSelector:@selector(setAllowsInlineMediaPlayback:)]) config.allowsInlineMediaPlayback = YES;
         SEPanel *surface = [[SEPanel alloc] initWithFrame:CGRectZero];
         surface.canSuspend = [type instancesRespondToSelector:@selector(setAllMediaPlaybackSuspended:completionHandler:)];
@@ -305,8 +308,10 @@ void PremiumRead(UIView *surface, NSString *command, BOOL fill, void (^reply)(NS
     }
     if (!panel.web || !panel.committed) { reply(waiting); return; }
     @try {
+        BOOL picture = [command isEqual:@"pip"] || [command isEqual:@"restore"] || [command isEqual:@"pipStatus"];
         if (![panel allows:panel.web.URL main:YES] ||
-            ![@[@"auth",@"home",@"game",@"status",@"toggle",@"mute",@"unmute",@"connect",@"fullscreen"] containsObject:command]) {
+            (picture ? !panel.playback :
+             ![@[@"auth",@"home",@"game",@"status",@"toggle",@"mute",@"unmute",@"connect",@"fullscreen"] containsObject:command])) {
             reply(@"{\"state\":\"failed\",\"reason\":\"blocked\"}");
             return;
         }
@@ -356,6 +361,9 @@ void PremiumRead(UIView *surface, NSString *command, BOOL fill, void (^reply)(NS
 
 void PremiumClose(UIView *surface) {
     SEPanel *panel = (SEPanel *)surface;
+#if TARGET_OS_IOS
+    if (panel.playback) [(WKWebView *)panel.web pauseAllMediaPlaybackWithCompletionHandler:nil];
+#endif
     panel.web.navigationDelegate = nil;
     [panel.web stopLoading];
     [panel.web removeFromSuperview];
