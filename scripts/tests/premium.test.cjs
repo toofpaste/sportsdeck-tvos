@@ -42,7 +42,7 @@ test("A mobile login link cannot suppress the public schedule or prove sign-in",
 });
 
 test("Guest links and inactive memberships do not unlock Premium", () => {
-  for (const command of ["game", "status", "fullscreen", "toggle", "unmute", "pip", "pipStatus", "restore"]) {
+  for (const command of ["game", "status", "fullscreen", "toggle", "unmute", "pip", "pipStatus", "restore", "iosFullscreen"]) {
     assert.equal(site({login:signIn, membership:"0"}).read(command).state, "guest");
     assert.equal(site({account:true, membership:"0"}).read(command).state, "membership");
   }
@@ -136,6 +136,44 @@ test("PiP enters and restores the same playing video once, including a nested pl
   read("restore");
   assert.deepEqual(changes, ["picture-in-picture", "inline"]);
   assert.equal(video.paused, false);
+});
+
+test("iOS can still open system fullscreen on the original video when direct PiP fails", () => {
+  let calls = 0;
+  const {read, video, changes} = picturePlayer({
+    webkitEnterFullscreen() { calls++; this.webkitDisplayingFullscreen = true; },
+    webkitSupportsPresentationMode: () => false
+  });
+  assert.equal(read("pip").state, "unavailable");
+  assert.equal(read("iosFullscreen").state, "requested");
+  assert.equal(read("pipStatus").state, "system");
+  for (const command of ["iosFullscreen", "status", "fullscreen", "pip", "restore"])
+    assert.equal(read(command).state, "system");
+  assert.equal(calls, 1);
+  assert.equal(video.playsInline, undefined);
+  assert.equal(video.paused, false);
+  assert.deepEqual(changes, []);
+  video.webkitPresentationMode = "picture-in-picture";
+  assert.equal(read("status").state, "pip");
+  video.webkitPresentationMode = "inline";
+  video.webkitDisplayingFullscreen = false;
+  assert.equal(read("pipStatus").state, "inline");
+});
+
+test("iOS fullscreen detects a refused request and never starts paused video", () => {
+  const {read, video, changes} = picturePlayer({
+    webkitSupportsPresentationMode: mode => mode === "fullscreen"
+  });
+  video.paused = true;
+  assert.equal(read("iosFullscreen").state, "paused");
+  video.paused = false;
+  video.webkitEnterFullscreen = () => { throw Error("denied"); };
+  assert.equal(read("iosFullscreen").state, "unavailable");
+  assert.equal(read("pipStatus").state, "inline");
+  delete video.webkitEnterFullscreen;
+  assert.equal(read("iosFullscreen").state, "requested");
+  assert.equal(read("pipStatus").state, "system");
+  assert.deepEqual(changes, ["fullscreen"]);
 });
 
 test("PiP respects pause, missing media, permissions and unsupported frames", () => {

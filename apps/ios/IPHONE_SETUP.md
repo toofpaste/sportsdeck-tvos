@@ -6,7 +6,7 @@ Open **Settings → StreamEast Premium → Sign in with Google**. Tap **Open Str
 
 After approval the app returns to **Home**. Select **Watch Premium** or tap a live game. When there’s one exact match, SportsDeck opens the first available Premium feed. Tap **Feeds** to change it. If there’s no exact match, choose the game manually. The **Public servers** button uses EmbedSE separately.
 
-Tap **Fullscreen** to hide the controls and watch the entire picture. Tap the video to bring controls back. On a wide screen, **Fill** crops the top and bottom of a 16:9 picture to remove side bars. Choose **Fit** to restore the full picture and see the scoreboard.
+When a Premium game starts, SportsDeck tries to open the iPhone fullscreen player. Tap the video for iOS playback controls. Close the fullscreen player to return to SportsDeck and switch feeds. **Fullscreen** reopens the iPhone player. **Fill** crops the top and bottom of a 16:9 picture in the in-app player to remove side bars. **Fit** restores the full picture and scoreboard.
 
 If the game still asks for sign-in, tap **Use Premium playlist** or go to **Settings → StreamEast Premium → Premium playlist**. Open [My Account → IPTV](https://auth.streamea.st/my-account/?tab=iptv) and copy your personal **M3U + HLS** link. Paste the complete HTTPS link in SportsDeck and tap **Connect playlist**. Keep the link private. No companion is needed.
 
@@ -16,7 +16,7 @@ A working link is saved in this iPhone’s Keychain. The app returns to Home. Wh
 
 Turn on **Settings → General → Picture in Picture → Start PiP Automatically** on your iPhone. Play a game fullscreen, then swipe Home or switch apps. Tap the floating video to see the controls and return to SportsDeck. Force-quitting the app ends playback.
 
-Use a single native feed or expand one game from multiview. The other tiles pause while you're away. With the Premium website, choose **Fullscreen** or **Fill** before leaving. If the website needs a tap, open the player controls and tap the **Picture in Picture** icon before switching apps. Support varies by website and feed. For native iOS playback, use your Premium playlist.
+Use a single native feed or expand one game from multiview. The other tiles pause while you're away. With the Premium website, swipe Home from the iPhone fullscreen player or use the PiP icon in its playback controls. If the SportsDeck PiP button opens fullscreen, the website did not confirm direct PiP. Swipe Home from there. Some feeds restrict these features. Your Premium playlist is another way to use iOS playback.
 
 ## Install
 

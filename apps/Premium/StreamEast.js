@@ -73,22 +73,41 @@ function streamEast(command, fill) {
     (root && one('iframe[allowfullscreen],iframe[allow*="fullscreen"]',root));
   const video = frame?.contentDocument?.querySelector("video") ||
     (root ? one("video",root) : one(".streameast-video-page video"));
-  // Keep the website's session and stream inside the original WebKit player.
-  // This command runs once per handoff, never on the status polling timer.
-  if (command === "pip" || command === "restore" || command === "pipStatus") {
+  // Use the video element in its own frame. iOS can move this same player
+  // from system fullscreen to PiP without a second stream or a copied URL.
+  function presentation() {
+    const doc = video.ownerDocument;
+    if (video.webkitPresentationMode === "picture-in-picture" || doc.pictureInPictureElement === video)
+      return "pip";
+    if (video.webkitPresentationMode === "fullscreen" || video.webkitDisplayingFullscreen ||
+        doc.fullscreenElement === video || doc.webkitFullscreenElement === video)
+      return "system";
+    return "inline";
+  }
+  if (command === "iosFullscreen" || command === "pip" || command === "restore" || command === "pipStatus") {
     if (!video) return {state:"unavailable"};
     const doc = video.ownerDocument;
     const mode = "picture-in-picture";
-    const active = video.webkitPresentationMode === mode || doc.pictureInPictureElement === video;
     try {
-      if (command === "pipStatus") return {state:active ? "pip" : "inline"};
+      const state = presentation();
+      if (command === "pipStatus") return {state};
       if (command === "restore") {
-        if (active && video.webkitPresentationMode === mode) video.webkitSetPresentationMode("inline");
-        else if (active && doc.exitPictureInPicture) doc.exitPictureInPicture().catch(() => {});
+        if (state !== "pip") return {state};
+        if (video.webkitPresentationMode === mode) video.webkitSetPresentationMode("inline");
+        else if (doc.exitPictureInPicture) doc.exitPictureInPicture().catch(() => {});
         return {state:"inline"};
       }
-      if (active) return {state:"pip"};
+      if (state !== "inline") return {state};
       if (video.paused || video.ended || !video.videoWidth) return {state:"paused"};
+      if (command === "iosFullscreen") {
+        if (typeof video.webkitEnterFullscreen === "function") video.webkitEnterFullscreen();
+        else if (video.webkitSetPresentationMode && video.webkitSupportsPresentationMode?.("fullscreen"))
+          video.webkitSetPresentationMode("fullscreen");
+        else if (video.requestFullscreen && doc.fullscreenEnabled)
+          video.requestFullscreen().catch(() => {});
+        else return {state:"unavailable"};
+        return {state:"requested"};
+      }
       if (video.disablePictureInPicture || doc.pictureInPictureEnabled === false)
         return {state:"unavailable"};
       if (video.webkitSetPresentationMode && video.webkitSupportsPresentationMode?.(mode)) {
@@ -98,6 +117,11 @@ function streamEast(command, fill) {
       } else return {state:"unavailable"};
       return {state:"requested"};
     } catch { return {state:"unavailable"}; }
+  }
+  // Do not keep forcing inline playback or resize the layer owned by iOS.
+  if (video && (command === "status" || command === "fullscreen")) {
+    const state = presentation();
+    if (state !== "inline") return {state, playing:!video.paused, muted:video.muted || video.volume === 0};
   }
   if (!root && !frame && !video) return {state:"wait"};
   // The website can restyle or replace its player after it starts. Repair just

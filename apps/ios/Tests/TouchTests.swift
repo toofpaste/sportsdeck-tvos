@@ -155,6 +155,24 @@ extension TouchTests {
 }
 
 extension TouchTests {
+  func testPremiumSystemFullscreen() {
+    launch(["--premium-linked", "--premium-video"])
+    tap("Settings")
+    tap("premium-open")
+    tap("premium-game")
+    tap("premium-feed")
+    Thread.sleep(forTimeInterval: 5)
+    capture("iPhone-SystemVideo")
+    let button = app.buttons["Picture in Picture"]
+    let returned = NSPredicate(format: "exists == true AND value == 'System fullscreen'")
+    expectation(for: returned, evaluatedWith: button)
+    waitForExpectations(timeout: 30)
+    capture("iPhone-SystemReturn")
+    XCTAssertTrue(app.staticTexts["Stars HD"].exists, app.debugDescription)
+    tap("Feeds")
+    XCTAssertTrue(app.buttons["premium-feed"].waitForExistence(timeout: 8))
+  }
+
   func testPremiumApprovalAndFeeds() {
     app.launchArguments = ["--demo", "--embed-fixture", "--premium-transition"]
     app.launch()

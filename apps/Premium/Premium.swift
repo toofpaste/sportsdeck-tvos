@@ -141,11 +141,14 @@ private struct PremiumScreen: View {
   @State private var fillPicture = false
   #if DEBUG && os(iOS) && targetEnvironment(simulator)
     @State private var pausedHandoff = false
+    @State private var sawFullscreen = false
   #endif
   #if os(iOS)
     @State private var automaticPicture = false
     @State private var requestingPicture = false
+    @State private var systemPlayer = false
     @State private var pictureNotice: String?
+    @State private var offerPlaylist = false
   #endif
   @State private var mute = false
   @State private var actualMute: Bool?
@@ -209,12 +212,14 @@ private struct PremiumScreen: View {
     #else
       .buttonStyle(.bordered).tint(.sea).statusBarHidden()
       .persistentSystemOverlays(step == .watch && !controls ? .hidden : .automatic)
-      // WebKit can suspend a page before SwiftUI reports .background. Hand the
-      // currently playing, fullscreen video to the system while it's still live.
+      // iOS owns automatic PiP from system fullscreen. Only the inline Fit/Fill
+      // view needs a separate handoff when the app is about to leave the screen.
       .onReceive(
         NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)
       ) { _ in
-        guard step == .watch, playerReady, !controls, !automaticPicture, !requestingPicture else {
+        guard step == .watch, playerReady, !controls, !automaticPicture, !requestingPicture,
+          !systemPlayer
+        else {
           return
         }
         automaticPicture = true
@@ -231,6 +236,9 @@ private struct PremiumScreen: View {
           get: { pictureNotice != nil }, set: { if !$0 { pictureNotice = nil } }
         )
       ) {
+        if offerPlaylist {
+          Button("Use Premium playlist") { begin(.playlist) }
+        }
         Button("OK", role: .cancel) {}
       } message: {
         Text(pictureNotice ?? "")
@@ -246,12 +254,18 @@ private struct PremiumScreen: View {
       )
     }
     .onAppear {
+      if step == .watch && playerReady { return }
       deck.usingWebPlayer = true
       previousAudio = deck.focusAudio
       deck.listen(nil)
       UIApplication.shared.isIdleTimerDisabled = true
     }
     .onDisappear {
+      #if os(iOS)
+        // Presenting the system video controller can cover this SwiftUI view.
+        // Keep the authenticated page mounted until the user leaves the feed.
+        if step == .watch && (requestingPicture || systemPlayer) { return }
+      #endif
       closePage()
       deck.usingWebPlayer = false
       if let previousAudio, deck.tiles.contains(where: { $0.id == previousAudio }) {
@@ -484,6 +498,9 @@ private struct PremiumScreen: View {
                 Image(systemName: "pip.enter").frame(minWidth: 32, minHeight: 30)
               }
               .accessibilityLabel("Picture in Picture")
+              #if DEBUG && targetEnvironment(simulator)
+                .accessibilityValue(sawFullscreen ? "System fullscreen" : "")
+              #endif
               .disabled(!playerReady || requestingPicture)
             #endif
           }
@@ -498,7 +515,7 @@ private struct PremiumScreen: View {
               mute = !(actualMute ?? mute)
               send(mute ? "mute" : "unmute")
             }
-            Button("Fullscreen") { controls = false }
+            Button("Fullscreen") { fullscreen() }
             #if os(iOS)
               Button(fillPicture ? "Fit" : "Fill") {
                 fillPicture.toggle()
@@ -528,28 +545,61 @@ private struct PremiumScreen: View {
     }
   }
 
+  private func fullscreen() {
+    controls = false
+    #if os(iOS)
+      Task { await startPicture(fullscreen: true) }
+    #endif
+  }
+
   #if os(iOS)
-    private func startPicture() async {
-      guard step == .watch, let page = web, !requestingPicture else { return }
-      requestingPicture = true
-      defer { requestingPicture = false }
-      let result = await read(page, "pip")
-      guard web === page, step == .watch else { return }
-      switch result?.state {
-      case "pip": return
-      case "paused":
-        pictureNotice = "Play the video before starting Picture in Picture."
-        return
-      case "requested":
-        // The browser may reject a request asynchronously, even on a supported phone.
-        try? await Task.sleep(for: .seconds(2))
-        guard web === page, scene == .active, step == .watch else { return }
-        if await read(page, "pipStatus")?.state == "pip" { return }
-      default: break
+    // A successful JavaScript call only acknowledges a request. Wait for a
+    // presentation change on the same video before giving iOS control.
+    private func present(_ page: UIView, _ command: String) async -> String? {
+      var result = await read(page, command)?.state
+      if result == "requested" {
+        for _ in 0..<10 {
+          do { try await Task.sleep(for: .milliseconds(200)) } catch { return nil }
+          guard web === page, step == .watch, scene == .active else { return nil }
+          result = await read(page, "pipStatus")?.state
+          if result == "pip" || result == "system" { break }
+        }
       }
-      if web === page, step == .watch {
+      guard web === page, step == .watch else { return nil }
+      #if DEBUG && targetEnvironment(simulator)
+        if result == "system" { sawFullscreen = true }
+      #endif
+      if result == "system" || result == "pip" { systemPlayer = true }
+      return result
+    }
+
+    private func startPicture(fullscreen: Bool = false) async {
+      guard step == .watch, let page = web, !requestingPicture, scene == .active else { return }
+      requestingPicture = true
+      defer { if web === page { requestingPicture = false } }
+      offerPlaylist = false
+      if !fullscreen {
+        switch await present(page, "pip") {
+        case "pip", "system": return
+        case "paused":
+          pictureNotice = "Play the video before starting Picture in Picture."
+          return
+        default: break
+        }
+      }
+      guard web === page, step == .watch, scene == .active, !systemPlayer else { return }
+      // If a website PiP request was declined or silently ignored, iOS can
+      // still present its own fullscreen controls for the same playing video.
+      let result = await present(page, "iosFullscreen")
+      guard web === page, step == .watch, scene == .active, !systemPlayer, !fullscreen else {
+        return
+      }
+      if result == "paused" {
+        pictureNotice = "Play the video before starting Picture in Picture."
+      } else {
+        offerPlaylist = true
         pictureNotice =
-          "This feed couldn't open a floating window. Try another feed or your Premium playlist."
+          "The website didn’t open the iPhone player. You can keep watching here or use your Premium playlist with the native player."
       }
     }
   #endif
@@ -557,6 +607,8 @@ private struct PremiumScreen: View {
   private func closePage() {
     #if os(iOS)
       automaticPicture = false
+      requestingPicture = false
+      systemPlayer = false
       pictureNotice = nil
     #endif
     if let web { PremiumClose(web) }
@@ -776,7 +828,9 @@ private struct PremiumScreen: View {
       web = pending
       deck.premiumBrowser = nil
     }
-    if let current = web, PremiumNavigate(current, url, step == .watch, false) {
+    // A task restarted by dismissal of iOS fullscreen must not reload the feed.
+    let returning = step == .watch && playerReady && web != nil
+    if let current = web, returning || PremiumNavigate(current, url, step == .watch, false) {
       page = current
     } else {
       closePage()
@@ -791,8 +845,8 @@ private struct PremiumScreen: View {
     }
     var readErrors = 0
     var ticks = 0
-    var started = false
-    var requestedSound = false
+    var started = returning
+    var requestedSound = returning
     var triedSignIn = false
     var triedHandoff = false
     while !Task.isCancelled && web === page {
@@ -916,7 +970,21 @@ private struct PremiumScreen: View {
         return
       case "player" where step == .watch:
         playerReady = true
+      #if os(iOS)
+        case "system" where step == .watch, "pip" where step == .watch:
+          #if DEBUG && targetEnvironment(simulator)
+            if answer?.state == "system" { sawFullscreen = true }
+          #endif
+          systemPlayer = true
+          continue
+      #endif
       case "video" where step == .watch:
+        #if os(iOS)
+          if systemPlayer && !requestingPicture {
+            systemPlayer = false
+            controls = true
+          }
+        #endif
         playerReady = true
         actualMute = answer?.muted
         if answer?.playing == true {
@@ -930,7 +998,7 @@ private struct PremiumScreen: View {
           }
           if !started {
             started = true
-            if actualMute == false || mute { controls = false }
+            if actualMute == false || mute { fullscreen() }
           }
         } else {
           message = "Press Play to start"

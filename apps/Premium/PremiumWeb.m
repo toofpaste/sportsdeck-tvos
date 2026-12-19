@@ -141,6 +141,9 @@ static id<SEStore> Store(void) {
         // Never start a player behind the schedule, feed picker or account page.
         BOOL selected = self.playback && [self.mirrors containsObject:self.web.URL.host.lowercaseString]
             && [self.web.URL.path isEqual:self.requestedPath];
+#if DEBUG && TARGET_OS_SIMULATOR
+        if (self.fixture) selected = self.playback;
+#endif
         [self.web setAllMediaPlaybackSuspended:!selected completionHandler:nil];
     }
 }
@@ -173,6 +176,21 @@ static NSString *Fixture(NSURL *url, BOOL approved) {
             body = [body stringByReplacingOccurrencesOfString:@"data-team-names='Stars|Waves'" withString:teams];
         }
     } else if ([url.path isEqual:@"/nba/stars-waves/3"]) {
+        if ([NSProcessInfo.processInfo.arguments containsObject:@"--premium-video"]) {
+            // A real H.264 clip inside an offline frame. Return to the app only
+            // after WebKit confirms the transition to iOS video fullscreen.
+            NSURL *file = [NSBundle.mainBundle URLForResource:@"demo1" withExtension:@"mp4"];
+            NSString *clip = [[NSData dataWithContentsOfURL:file] base64EncodedStringWithOptions:0];
+            return [NSString stringWithFormat:
+                @"<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>"
+                "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; frame-src 'self' about:; media-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'\">"
+                "<div id='se-player-root' data-se-stream-user-premium='1'>"
+                "<iframe id='iframe' allow='autoplay; fullscreen; picture-in-picture' allowfullscreen srcdoc=\""
+                "<video playsinline autoplay loop muted src='data:video/mp4;base64,%@'></video>"
+                "<script>const v=document.querySelector('video');const timer=setInterval(()=>{"
+                "if(!v.webkitDisplayingFullscreen && v.webkitPresentationMode!=='fullscreen')return;"
+                "clearInterval(timer);setTimeout(()=>v.webkitExitFullscreen(),7000)},250)</script>\"></iframe></div>",clip];
+        }
         // A fixed header and a paint-contained parent once shifted the entire
         // player down despite a correct videoWidth. No network or autoplay.
         head = @"<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>"
@@ -308,7 +326,8 @@ void PremiumRead(UIView *surface, NSString *command, BOOL fill, void (^reply)(NS
     }
     if (!panel.web || !panel.committed) { reply(waiting); return; }
     @try {
-        BOOL picture = [command isEqual:@"pip"] || [command isEqual:@"restore"] || [command isEqual:@"pipStatus"];
+        BOOL picture = [command isEqual:@"pip"] || [command isEqual:@"restore"] ||
+            [command isEqual:@"pipStatus"] || [command isEqual:@"iosFullscreen"];
         if (![panel allows:panel.web.URL main:YES] ||
             (picture ? !panel.playback :
              ![@[@"auth",@"home",@"game",@"status",@"toggle",@"mute",@"unmute",@"connect",@"fullscreen"] containsObject:command])) {

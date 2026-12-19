@@ -119,7 +119,7 @@ def publish():
 
 Download **{ipa.name}** and use your iOS signer. This is an unsigned iPhone device build.
 
-Play one game fullscreen and swipe Home to use Picture in Picture. Turn on **Start PiP Automatically** in iPhone Settings. For Premium web feeds, you can also tap the Picture in Picture icon before leaving. Support depends on the site and feed. Force-quitting ends playback.
+Premium web feeds now open the iPhone fullscreen player when supported. Turn on **Start PiP Automatically** in iPhone Settings and swipe Home from that player. If direct Picture in Picture fails, SportsDeck tries the same fullscreen player. Support depends on the site and feed. Force-quitting ends playback.
 
 Open **Settings → StreamEast Premium → Sign in with Google**. Approval returns you to Home. Premium fullscreen now hides the website header. Tap **Fill** for edge-to-edge video with some cropping or **Fit** for the whole picture. Select a game or **Watch Premium** to try Premium first. If sign-in repeats, choose **Premium playlist** in Settings and paste your private M3U + HLS link from My Account → IPTV. Real account approval and playback need testing with your subscription.
 
