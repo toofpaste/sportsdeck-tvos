@@ -30,8 +30,13 @@ struct PhoneVideo: UIViewRepresentable {
 
 @MainActor
 final class PhonePictureInPicture: NSObject, ObservableObject,
-  AVPictureInPictureControllerDelegate
+  @MainActor AVPictureInPictureControllerDelegate
 {
+  #if DEBUG && targetEnvironment(simulator)
+    @Published private(set) var testHandoff =
+      AVPictureInPictureController.isPictureInPictureSupported()
+      ? "PiP pending" : "PiP unsupported"
+  #endif
   private weak var tile: Tile?
   private weak var layer: AVPlayerLayer?
   private var controller: AVPictureInPictureController?
@@ -122,6 +127,9 @@ final class PhonePictureInPicture: NSObject, ObservableObject,
 
   func pictureInPictureControllerDidStartPictureInPicture(_ pip: AVPictureInPictureController) {
     guard controller === pip else { return }
+    #if DEBUG && targetEnvironment(simulator)
+      testHandoff = "PiP started"
+    #endif
     starting = false
     timeout?.cancel()
   }

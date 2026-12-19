@@ -139,6 +139,9 @@ private struct PremiumScreen: View {
   @State private var controls = true
   @State private var playerReady = false
   @State private var fillPicture = false
+  #if DEBUG && os(iOS) && targetEnvironment(simulator)
+    @State private var pausedHandoff = false
+  #endif
   #if os(iOS)
     @State private var automaticPicture = false
     @State private var requestingPicture = false
@@ -516,6 +519,9 @@ private struct PremiumScreen: View {
         Color.clear.contentShape(Rectangle())
       }
       .buttonStyle(SurfaceStyle()).ignoresSafeArea().accessibilityLabel("Show controls")
+      #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        .accessibilityValue(pausedHandoff ? "Paused on handoff" : "")
+      #endif
       #if os(tvOS)
         .onMoveCommand { _ in controls = true }
       #endif
@@ -717,7 +723,16 @@ private struct PremiumScreen: View {
   }
   private func send(_ command: String) {
     guard let web else { return }
-    PremiumRead(web, command, fillPicture) { _ in }
+    PremiumRead(web, command, fillPicture) { json in
+      #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        if command == "pip", deck.testing,
+          let reply = try? JSONDecoder().decode(StreamEast.Page.self, from: Data(json.utf8)),
+          reply.state == "paused"
+        {
+          pausedHandoff = true
+        }
+      #endif
+    }
   }
   private func read(_ view: UIView, _ command: String) async -> StreamEast.Page? {
     let json: String = await withCheckedContinuation { continuation in

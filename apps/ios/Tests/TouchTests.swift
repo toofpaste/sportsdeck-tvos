@@ -76,10 +76,17 @@ final class TouchTests: XCTestCase {
     XCUIDevice.shared.press(.home)
     XCTAssertTrue(
       app.wait(for: .runningBackground, timeout: 8) || app.state == .runningBackgroundSuspended)
+    // Allow the system window to finish its transition before capturing it.
+    Thread.sleep(forTimeInterval: 2)
     capture("iPhone-Background")
     app.activate()
     XCTAssertTrue(tile.waitForExistence(timeout: 10))
     tile.tap()
+    let controls = app.buttons["Hide controls"]
+    XCTAssertTrue(controls.waitForExistence(timeout: 8))
+    let result = controls.value as? String ?? "Missing PiP result"
+    print("Native fullscreen handoff • " + result)
+    XCTAssertTrue(["PiP started", "PiP unsupported"].contains(result), result)
     tap("Pause")
     XCUIDevice.shared.press(.home)
     app.activate()
@@ -179,6 +186,13 @@ extension TouchTests {
     XCTAssertTrue(app.buttons["Show controls"].waitForExistence(timeout: 5), app.debugDescription)
     XCTAssertFalse(app.buttons["Feeds"].exists)
     capture("iPhone-PremiumFullscreen")
+    // The fixture has a poster but no playing media. Leaving the app must
+    // reach WebKit's handoff path without starting the paused video.
+    XCUIDevice.shared.press(.home)
+    app.activate()
+    let paused = NSPredicate(format: "value == 'Paused on handoff'")
+    expectation(for: paused, evaluatedWith: app.buttons["Show controls"])
+    waitForExpectations(timeout: 12)
     tap("Show controls")
     tap("Fill")
     XCTAssertTrue(app.buttons["Show controls"].waitForExistence(timeout: 5), app.debugDescription)

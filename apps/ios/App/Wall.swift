@@ -2,6 +2,9 @@ import SwiftUI
 
 struct Wall: View {
   @EnvironmentObject var deck: Deck
+  #if DEBUG && targetEnvironment(simulator)
+    @EnvironmentObject private var picture: PhonePictureInPicture
+  #endif
   @State private var menu: Tile?
   @State private var controls = true
   @State private var saved = false
@@ -63,6 +66,9 @@ struct Wall: View {
               Image(systemName: "eye.slash")
             }
             .accessibilityLabel("Hide controls")
+            #if DEBUG && targetEnvironment(simulator)
+              .accessibilityValue(picture.testHandoff)
+            #endif
           }.lineLimit(1).minimumScaleFactor(0.78)
           Spacer()
         }
