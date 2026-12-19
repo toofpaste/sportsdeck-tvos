@@ -156,7 +156,7 @@ function streamEast(command, fill) {
   else if (!video) fit(root);
   if (!video) return {state:"player"};
   fit(video);
-  video.playsInline = true;
+  if (!video.playsInline) video.playsInline = true;
   if (command === "toggle") {
     if (video.paused) video.play().catch(()=>{});
     else video.pause();

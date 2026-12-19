@@ -186,7 +186,7 @@ static NSString *Fixture(NSURL *url, BOOL approved) {
                 "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; frame-src 'self' about:; media-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'\">"
                 "<div id='se-player-root' data-se-stream-user-premium='1'>"
                 "<iframe id='iframe' allow='autoplay; fullscreen; picture-in-picture' allowfullscreen srcdoc=\""
-                "<video playsinline autoplay loop muted src='data:video/mp4;base64,%@'></video>"
+                "<video playsinline preload='auto' loop src='data:video/mp4;base64,%@'></video>"
                 "<script>const v=document.querySelector('video');const timer=setInterval(()=>{"
                 "if(!v.webkitDisplayingFullscreen && v.webkitPresentationMode!=='fullscreen')return;"
                 "clearInterval(timer);setTimeout(()=>v.webkitExitFullscreen(),7000)},250)</script>\"></iframe></div>",clip];

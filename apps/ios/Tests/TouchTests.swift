@@ -161,13 +161,25 @@ extension TouchTests {
     tap("premium-open")
     tap("premium-game")
     tap("premium-feed")
-    Thread.sleep(forTimeInterval: 5)
+    XCTAssertTrue(
+      app.staticTexts["Press Play to start"].waitForExistence(timeout: 12), app.debugDescription)
+    tap("Play or pause")
+    // A fullscreen control surface is only shown once the player reports
+    // a running video with a nonzero width.
+    let feeds = app.buttons["Feeds"]
+    if !feeds.waitForNonExistence(timeout: 6) {
+      capture("iPhone-SystemStart")
+      XCTAssertTrue(app.staticTexts["Playing"].exists, app.debugDescription)
+      tap("Fullscreen")
+    }
+    Thread.sleep(forTimeInterval: 2)
     capture("iPhone-SystemVideo")
     let button = app.buttons["Picture in Picture"]
     let returned = NSPredicate(format: "exists == true AND value == 'System fullscreen'")
-    expectation(for: returned, evaluatedWith: button)
-    waitForExpectations(timeout: 30)
+    let transition = XCTNSPredicateExpectation(predicate: returned, object: button)
+    let outcome = XCTWaiter.wait(for: [transition], timeout: 25)
     capture("iPhone-SystemReturn")
+    XCTAssertEqual(outcome, .completed, app.debugDescription)
     XCTAssertTrue(app.staticTexts["Stars HD"].exists, app.debugDescription)
     tap("Feeds")
     XCTAssertTrue(app.buttons["premium-feed"].waitForExistence(timeout: 8))
