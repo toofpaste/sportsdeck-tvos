@@ -58,4 +58,5 @@ class Game(BaseHTTPRequestHandler):
 
 with ThreadingHTTPServer(("127.0.0.1", 0), Game) as server:
     Path(sys.argv[1]).write_text(f"#define DECK_DEMO_PORT {server.server_port}\n")
+    print("Local HLS fixture ready")
     server.serve_forever()

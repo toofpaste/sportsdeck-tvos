@@ -41,15 +41,19 @@ for runtime in sorted(devices, reverse=True):
         break
 else:
     raise RuntimeError("No iPhone simulator installed")')
-xcrun simctl bootstatus "$device" -b
+# Start the server before simulator boot, when the runner still has spare CPU.
+echo "Starting the loopback video server"
 python3 -u apps/ios/ci/test-video.py "$work/TestVideo.h" &
 video_server=$!
 trap 'kill "$video_server" 2>/dev/null || true; if [[ -d "$work/Touch.xcresult" ]]; then xcrun xcresulttool export attachments --path "$work/Touch.xcresult" --output-path captures; fi' EXIT
-for i in {1..60}; do
+xcrun simctl bootstatus "$device" -b
+for i in {1..90}; do
   if [[ -s "$work/TestVideo.h" ]]; then break; fi
-  sleep 0.1
+  kill -0 "$video_server" || { echo "Video server exited during startup" >&2; exit 1; }
+  sleep 1
 done
-test -s "$work/TestVideo.h"
+test -s "$work/TestVideo.h" || { echo "Video server never became ready" >&2; exit 1; }
+echo "Running iPhone tests with the loopback video server"
 xcodebuild "${project[@]}" HEADER_SEARCH_PATHS='$(inherited) '"$work" -configuration Debug -sdk iphonesimulator \
   -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$work/simulator" \
   -parallel-testing-enabled NO -resultBundlePath "$work/Touch.xcresult" test
