@@ -65,6 +65,7 @@ static id<SEStore> Store(void) {
 @property(nonatomic,copy) NSString *requestedPath;
 @property(nonatomic) BOOL playback;
 @property(nonatomic) BOOL canSuspend;
+@property(nonatomic) BOOL holdingMedia;
 @property(nonatomic,copy) NSString *script;
 @property(nonatomic) BOOL completed;
 @property(nonatomic) BOOL approving;
@@ -75,6 +76,13 @@ static id<SEStore> Store(void) {
 @property(nonatomic) BOOL fixture;
 @end
 @implementation SEPanel
+- (void)holdMedia:(BOOL)hold {
+    // WebKit counts suspension requests. The account, schedule and game
+    // redirects share one hold, released once when the chosen feed commits.
+    if (!self.canSuspend || self.holdingMedia == hold) return;
+    [self.web setAllMediaPlaybackSuspended:hold completionHandler:nil];
+    self.holdingMedia = hold;
+}
 - (void)layoutSubviews {
     [super layoutSubviews];
     self.web.frame = self.bounds;
@@ -152,7 +160,7 @@ static id<SEStore> Store(void) {
 #if DEBUG && TARGET_OS_SIMULATOR
         if (self.fixture) selected = self.playback;
 #endif
-        [self.web setAllMediaPlaybackSuspended:!selected completionHandler:nil];
+        [self holdMedia:!selected];
     }
 }
 - (void)webView:(id)web didFinishNavigation:(id)nav { self.completed = YES; }
@@ -266,7 +274,7 @@ BOOL PremiumNavigate(UIView *surface, NSURL *url, BOOL playback, BOOL handoff) {
                 @"https://auth.streamea.st/SsoHandoff.php?h=%@&p=%@",url.host,encoded]];
             if (![panel allows:target main:YES]) return NO;
         }
-        if (panel.canSuspend) [panel.web setAllMediaPlaybackSuspended:YES completionHandler:nil];
+        [panel holdMedia:YES];
         panel.playback = playback;
         panel.revision++;
         panel.completed = NO;
