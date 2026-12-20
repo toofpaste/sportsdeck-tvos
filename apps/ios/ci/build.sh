@@ -42,7 +42,14 @@ for runtime in sorted(devices, reverse=True):
 else:
     raise RuntimeError("No iPhone simulator installed")')
 xcrun simctl bootstatus "$device" -b
-trap 'if [[ -d "$work/Touch.xcresult" ]]; then xcrun xcresulttool export attachments --path "$work/Touch.xcresult" --output-path captures; fi' EXIT
-xcodebuild "${project[@]}" -configuration Debug -sdk iphonesimulator \
+python3 -u apps/ios/ci/test-video.py "$work/TestVideo.h" &
+video_server=$!
+trap 'kill "$video_server" 2>/dev/null || true; if [[ -d "$work/Touch.xcresult" ]]; then xcrun xcresulttool export attachments --path "$work/Touch.xcresult" --output-path captures; fi' EXIT
+for i in {1..60}; do
+  if [[ -s "$work/TestVideo.h" ]]; then break; fi
+  sleep 0.1
+done
+test -s "$work/TestVideo.h"
+xcodebuild "${project[@]}" HEADER_SEARCH_PATHS='$(inherited) '"$work" -configuration Debug -sdk iphonesimulator \
   -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$work/simulator" \
   -parallel-testing-enabled NO -resultBundlePath "$work/Touch.xcresult" test

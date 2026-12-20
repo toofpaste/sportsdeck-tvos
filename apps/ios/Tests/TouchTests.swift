@@ -167,7 +167,7 @@ extension TouchTests {
     // A fullscreen control surface is only shown once the player reports
     // a running video with a nonzero width.
     let feeds = app.buttons["Feeds"]
-    if !feeds.waitForNonExistence(timeout: 6) {
+    if !feeds.waitForNonExistence(timeout: 15) {
       capture("iPhone-SystemStart")
       XCTAssertTrue(app.staticTexts["Playing"].exists, app.debugDescription)
       tap("Fullscreen")

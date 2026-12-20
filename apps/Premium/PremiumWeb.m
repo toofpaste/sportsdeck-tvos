@@ -1,5 +1,8 @@
 #import "PremiumWeb.h"
 #import <TargetConditionals.h>
+#if DEBUG && TARGET_OS_SIMULATOR && __has_include("TestVideo.h")
+#import "TestVideo.h"
+#endif
 #if TARGET_OS_TV
 #import <dlfcn.h>
 #else
@@ -78,6 +81,11 @@ static id<SEStore> Store(void) {
 }
 - (BOOL)allows:(NSURL *)url main:(BOOL)main {
     if (!url) return NO;
+#ifdef DECK_DEMO_PORT
+    if (self.fixture && self.playback && [self.requestedPath isEqual:@"/nba/stars-waves/3"] &&
+        [url.absoluteString isEqual:[NSString stringWithFormat:@"http://127.0.0.1:%d%@",
+                                     DECK_DEMO_PORT, main ? self.requestedPath : @"/player"]]) return YES;
+#endif
     if (self.fixture && ([url.absoluteString isEqualToString:@"about:blank"] ||
                          (!main && [url.absoluteString isEqualToString:@"about:srcdoc"]))) return YES;
     if (!main && [url.absoluteString isEqualToString:@"about:blank"]) return YES;
@@ -176,21 +184,6 @@ static NSString *Fixture(NSURL *url, BOOL approved) {
             body = [body stringByReplacingOccurrencesOfString:@"data-team-names='Stars|Waves'" withString:teams];
         }
     } else if ([url.path isEqual:@"/nba/stars-waves/3"]) {
-        if ([NSProcessInfo.processInfo.arguments containsObject:@"--premium-video"]) {
-            // A real H.264 clip inside an offline frame. Return to the app only
-            // after WebKit confirms the transition to iOS video fullscreen.
-            NSURL *file = [NSBundle.mainBundle URLForResource:@"demo1" withExtension:@"mp4"];
-            NSString *clip = [[NSData dataWithContentsOfURL:file] base64EncodedStringWithOptions:0];
-            return [NSString stringWithFormat:
-                @"<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>"
-                "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; frame-src 'self' about:; media-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'\">"
-                "<div id='se-player-root' data-se-stream-user-premium='1'>"
-                "<iframe id='iframe' allow='autoplay; fullscreen; picture-in-picture' allowfullscreen srcdoc=\""
-                "<video playsinline preload='auto' loop src='data:video/mp4;base64,%@'></video>"
-                "<script>const v=document.querySelector('video');const timer=setInterval(()=>{"
-                "if(!v.webkitDisplayingFullscreen && v.webkitPresentationMode!=='fullscreen')return;"
-                "clearInterval(timer);setTimeout(()=>v.webkitExitFullscreen(),7000)},250)</script>\"></iframe></div>",clip];
-        }
         // A fixed header and a paint-contained parent once shifted the entire
         // player down despite a correct videoWidth. No network or autoplay.
         head = @"<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>"
@@ -283,6 +276,14 @@ BOOL PremiumNavigate(UIView *surface, NSURL *url, BOOL playback, BOOL handoff) {
         panel.requestedPath = url.path;
 #if DEBUG && TARGET_OS_SIMULATOR
         if (panel.fixture) {
+#ifdef DECK_DEMO_PORT
+            if (playback && [panel.requestedPath isEqual:@"/nba/stars-waves/3"] &&
+                [NSProcessInfo.processInfo.arguments containsObject:@"--premium-video"]) {
+                NSURL *test = [NSURL URLWithString:[NSString stringWithFormat:
+                    @"http://127.0.0.1:%d/nba/stars-waves/3", DECK_DEMO_PORT]];
+                return [panel.web loadRequest:[NSURLRequest requestWithURL:test]] != nil;
+            }
+#endif
             static NSUInteger outages = 0;
             if ([url.path isEqual:@"/"] && [NSProcessInfo.processInfo.arguments containsObject:@"--premium-recovery"]
                 && outages++ < 3) {
